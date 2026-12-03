@@ -25,43 +25,41 @@ export type HeaderDahliaUser = {
 export function HeaderDahlia({ user }: { user?: HeaderDahliaUser | null }) {
   const documentationUrl = documentationUrlFromEnv();
 
-  const quickAccessItems: HeaderProps["quickAccessItems"] = user
-    ? [
-        <p key="user" className={fr.cx("fr-m-1v", "fr-text--sm")}>
-          <span className={fr.cx("fr-icon-account-line")} aria-hidden="true" />
-          {[user.firstName, user.lastName].filter(Boolean).join(" ") || user.name || user.email}
-        </p>,
-        ...(user.isAdmin
-          ? [
-              {
-                iconId: "fr-icon-settings-5-line" as const,
-                linkProps: { href: "/admin" },
-                text: "Administration",
-              },
-            ]
-          : []),
-        ...(documentationUrl
-          ? [
-              {
-                iconId: "fr-icon-book-2-line" as const,
-                linkProps: {
-                  href: documentationUrl,
-                  target: "_blank",
-                  rel: "noopener noreferrer",
-                },
-                text: "Documentation",
-              },
-            ]
-          : []),
-        <LogoutLink key="logout" />,
-      ]
-    : [
-        {
-          iconId: "fr-icon-lock-line",
-          linkProps: { href: "/connexion" },
-          text: "Se connecter",
-        },
-      ];
+  const quickAccessItems: HeaderProps["quickAccessItems"] = [
+    user ? (
+      <p key="user" className={fr.cx("fr-m-1v", "fr-text--sm")}>
+        <span className={fr.cx("fr-icon-account-line")} aria-hidden="true" />
+        {[user.firstName, user.lastName].filter(Boolean).join(" ") || user.name || user.email}
+      </p>
+    ) : null,
+    user?.isAdmin
+      ? {
+          iconId: "fr-icon-settings-5-line" as const,
+          linkProps: { href: "/admin" },
+          text: "Administration",
+        }
+      : null,
+    documentationUrl
+      ? {
+          iconId: "fr-icon-book-2-line" as const,
+          linkProps: {
+            href: documentationUrl,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          },
+          text: "Documentation",
+        }
+      : null,
+    user ? (
+      <LogoutLink key="logout" />
+    ) : (
+      {
+        iconId: "fr-icon-lock-line",
+        linkProps: { href: "/connexion" },
+        text: "Se connecter",
+      }
+    ),
+  ];
 
   return (
     <Header
