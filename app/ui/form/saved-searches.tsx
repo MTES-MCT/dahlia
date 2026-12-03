@@ -253,43 +253,26 @@ function ApplySavedSearchForm({ searches, current, onApply, onDelete }: ApplyFor
           }))}
         />
       </form>
-      <div className={clsx("flex", "flex-row", "gap-2")}>
+      <div className={clsx("flex", "flex-row", "justify-end", "gap-2")}>
         <Button type="button" priority="secondary" onClick={() => applySavedSearchModal.close()}>
           Annuler
+        </Button>
+        <Button
+          type="button"
+          priority="secondary"
+          size="small"
+          iconId="fr-icon-delete-line"
+          iconPosition="left"
+          disabled={!selected}
+          onClick={() => selected ? onDelete(selected) : (() => {})()}
+          nativeButtonProps={{ "aria-controls": deleteSavedSearchModal.id }}
+        >
+          Supprimer
         </Button>
         <Button type="submit" nativeButtonProps={{ form: APPLY_FORM_ID }}>
           Appliquer
         </Button>
       </div>
-
-      {current && selected && (
-        <section
-          aria-labelledby="saved-search-danger-zone"
-          className={clsx(
-            "border border-solid border-(--border-default-red-marianne)",
-            fr.cx("fr-mt-4w", "fr-p-2w"),
-          )}
-        >
-          <h2 id="saved-search-danger-zone" className={fr.cx("fr-h6", "fr-mb-1w")}>
-            Zone de danger
-          </h2>
-          <p className={fr.cx("fr-text--sm", "fr-mb-2w")}>
-            Supprimer la recherche{selected.id === current.id ? " appliquée" : ""}{" "}
-            <strong>{selected.name}</strong>. Une confirmation vous sera demandée.
-          </p>
-          <Button
-            type="button"
-            priority="secondary"
-            size="small"
-            iconId="fr-icon-delete-line"
-            iconPosition="left"
-            onClick={() => onDelete(selected)}
-            nativeButtonProps={{ "aria-controls": deleteSavedSearchModal.id }}
-          >
-            Supprimer cette recherche
-          </Button>
-        </section>
-      )}
     </>
   );
 }
