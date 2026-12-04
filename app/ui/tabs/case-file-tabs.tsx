@@ -8,6 +8,7 @@ import { fetchCaseFileEventsTableData } from "@/app/lib/data/case-file-events";
 import {
   fetchCaseFilePiecesFiltered,
   fetchCommentedPieces,
+  fetchLastComedDecisionPiece,
   fetchRequetePiece,
 } from "@/app/lib/data/attached-files";
 import { fetchRelatedCaseFiles } from "@/app/lib/data/related-case-files";
@@ -96,11 +97,12 @@ export async function CaseFileTabs({
   };
   const showDebugTab = isDebugTabEnabled(searchParams, isAdmin);
 
-  const [relatedCaseFiles, commentedPieces, requetePiece, pieces, historiqueTable, debugSnapshot] =
+  const [relatedCaseFiles, commentedPieces, requetePiece, latestComedDecisionPiece, pieces, historiqueTable, debugSnapshot] =
     await Promise.all([
       tab === "synthese" ? fetchRelatedCaseFiles(caseFileKey) : null,
       tab === "synthese" ? fetchCommentedPieces(caseFileKey) : null,
       tab === "synthese" ? fetchRequetePiece(caseFileKey) : null,
+      tab === "synthese" ? fetchLastComedDecisionPiece(caseFileKey) : null,
       tab === "pieces"
         ? fetchCaseFilePiecesFiltered(
             caseFileKey,
@@ -179,6 +181,11 @@ export async function CaseFileTabs({
                 requetePiece
                   ? `${caseFilePath}/pieces/${encodeURIComponent(requetePiece.encodedFileId)}/data`
                   : null
+              }
+              latestComedDecisionPieceDataUrl={
+                latestComedDecisionPiece
+                ? `${caseFilePath}/pieces/${encodeURIComponent(latestComedDecisionPiece.encodedFileId)}/data`
+                : null
               }
             />
             <CaseFileCommentsPanel

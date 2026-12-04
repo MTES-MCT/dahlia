@@ -49,6 +49,8 @@ export type CaseFileQualificationPanelProps = {
   validatedAtLabel: string;
   // Inline PDF route for the dossier's requête pièce, when present.
   requetePieceDataUrl?: string | null;
+  // Inline PDF route for the dossier's requête pièce, when present.
+  latestComedDecisionPieceDataUrl?: string | null;
 };
 
 const REVIEW_MESSAGE = "Qualification automatique à valider";
@@ -176,6 +178,7 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
     validatedAtLabel,
     fieldsToReview = [],
     requetePieceDataUrl = null,
+    latestComedDecisionPieceDataUrl = null
   } = props;
   const [result, formAction, isPending] = useActionState(
     validateCaseFileQualificationFormAction,
@@ -237,6 +240,19 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
         <input type="hidden" name="jurisdictionCode" value={jurisdictionCode} autoComplete="off" />
         <input type="hidden" name="caseFileNumber" value={caseFileNumber} autoComplete="off" />
 
+        <div className="flex pb-4 gap-2">
+          <h3 className="text-base! leading-6! m-0!">Catégorisation du contentieux</h3>
+          {requetePieceDataUrl &&
+            <a
+              href={requetePieceDataUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={fr.cx("fr-link")}
+            >
+              Voir la requête
+            </a>
+          }
+        </div>
         <div className={fr.cx("fr-grid-row")}>
           <div className={fr.cx("fr-col-12", "fr-col-md-6", "fr-mb-3w")}>
             <Select
@@ -284,7 +300,24 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
             </Select>
             {rightTypeToReview && <ReviewWarning id={rightTypeReviewId} />}
           </div>
+        </div>
 
+        <hr className={fr.cx("fr-hr", "fr-mt-2w")} />
+
+        <div className="flex pb-4 gap-2">
+          <h3 className="text-base! leading-6! m-0!">Qualification COMED</h3>
+          {latestComedDecisionPieceDataUrl &&
+            <a
+              href={latestComedDecisionPieceDataUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={fr.cx("fr-link")}
+            >
+              Voir la dernière décision COMED
+            </a>
+          }
+        </div>
+        <div className={fr.cx("fr-grid-row")}>
           <div className={fr.cx("fr-col-12", "fr-col-md-6", "fr-mb-3w")}>
             <Input
               label="Numéro ComDalo"
@@ -339,16 +372,6 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
             <Button type="submit" disabled={isPending} iconId="fr-icon-save-line">
               {isPending ? "Enregistrement…" : submitLabel}
             </Button>
-            {fieldsToReview.length > 0 && requetePieceDataUrl && (
-              <a
-                href={requetePieceDataUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={fr.cx("fr-link")}
-              >
-                Voir la requête
-              </a>
-            )}
           </div>
           {isToReview && (
             <p className={fr.cx("fr-hint-text", "fr-mt-1w", "fr-mb-0")}>{SAVE_HINT}</p>

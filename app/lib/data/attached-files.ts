@@ -12,6 +12,7 @@ import {
 } from "@/app/lib/pieces-table";
 import { buildWordAndFilter, combineAnd, facetSearchWords } from "@/app/lib/search-where";
 import { type SortOrder } from "@/app/lib/table-sort";
+import { comedDecisionValuesOf, mostRecentComedDecision } from "@/data/comed/apply-comed-decisions";
 
 const PIECES_LIST_SELECT = {
   encodedFileId: true,
@@ -140,6 +141,23 @@ export async function fetchRequetePiece(key: CaseFileKey) {
     select: { encodedFileId: true },
     orderBy: { eventCreationDate: "desc" },
   });
+}
+
+// Most recent pièce of COMED decision, for the qualification block link.
+export async function fetchLastComedDecisionPiece(key: CaseFileKey) {
+  const files = await prisma.attachedFile.findMany({
+    where: {
+      jurisdictionCode: key.jurisdictionCode,
+      caseFileNumber: key.caseFileNumber,
+      dahliaType: "DECISION_COMED",
+      ...(await caseFileRelationScopeWhere()),
+    },
+    select: { encodedFileId: true, eventCreationDate: true, interpretation: { select: { metadata: true } } },
+  });
+  const latest = mostRecentComedDecision(
+    files.map((f) => comedDecisionValuesOf(f.encodedFileId, f.eventCreationDate, f.interpretation?.metadata)),
+  );
+  return latest ? { encodedFileId: latest.encodedFileId } : null;
 }
 
 // Pièces carrying a comment, for the "Commentaires" block of the synthèse tab.
