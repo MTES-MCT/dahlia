@@ -3,6 +3,7 @@ import {
   createDocumentIaClient,
   documentIaConfigFromEnv,
   flattenProperties,
+  isDocumentIaEnvConfigured,
   type DocumentIaConfig,
 } from "./client";
 
@@ -19,6 +20,20 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 const file = { data: Buffer.from("%PDF-1.4"), fileName: "comed.pdf", mimeType: "application/pdf" };
+
+describe("isDocumentIaEnvConfigured", () => {
+  it("is false when either env var is missing", () => {
+    expect(isDocumentIaEnvConfigured({ DOCUMENT_IA_URL: "http://x" })).toBe(false);
+    expect(isDocumentIaEnvConfigured({ DOCUMENT_IA_API_KEY: "k" })).toBe(false);
+    expect(isDocumentIaEnvConfigured({})).toBe(false);
+  });
+
+  it("is true when both are set", () => {
+    expect(
+      isDocumentIaEnvConfigured({ DOCUMENT_IA_URL: "http://x", DOCUMENT_IA_API_KEY: "k" }),
+    ).toBe(true);
+  });
+});
 
 describe("documentIaConfigFromEnv", () => {
   it("requires the URL and the API key", () => {
@@ -108,7 +123,9 @@ describe("createDocumentIaClient", () => {
       );
 
     await expect(
-      createDocumentIaClient(config, fetchImpl).interpret(file, { documentTypes: ["decision_comed"] }),
+      createDocumentIaClient(config, fetchImpl).interpret(file, {
+        documentTypes: ["decision_comed"],
+      }),
     ).resolves.toEqual({ status: "FAILED", executionId: "exec-2", errorMessage: "OcrError: boom" });
   });
 
@@ -118,7 +135,9 @@ describe("createDocumentIaClient", () => {
       .mockResolvedValueOnce(jsonResponse({ detail: "Invalid API key" }, 401));
 
     await expect(
-      createDocumentIaClient(config, fetchImpl).interpret(file, { documentTypes: ["decision_comed"] }),
+      createDocumentIaClient(config, fetchImpl).interpret(file, {
+        documentTypes: ["decision_comed"],
+      }),
     ).rejects.toThrow(/401/);
   });
 

@@ -87,6 +87,26 @@ describe("parseArgs", () => {
     warn.mockRestore();
   });
 
+  it("disables --document-ia when DocumentIA env vars are missing", () => {
+    delete process.env.DOCUMENT_IA_URL;
+    delete process.env.DOCUMENT_IA_API_KEY;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const args = parseArgs(argv("--document-ia"));
+    expect(args.documentIa).toBe(false);
+    expect(args.forceDocumentIa).toBe(false);
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^WARNING:/));
+    warn.mockRestore();
+  });
+
+  it("disables --force-document-ia when DocumentIA env vars are missing", () => {
+    delete process.env.DOCUMENT_IA_URL;
+    delete process.env.DOCUMENT_IA_API_KEY;
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const args = parseArgs(argv("--force-document-ia"));
+    expect(args.documentIa).toBe(false);
+    expect(args.forceDocumentIa).toBe(false);
+  });
+
   it("--classify-overwrite implies --classify", () => {
     const args = parseArgs(argv("--classify-overwrite"));
     expect(args).toMatchObject({ classify: true, classifyOverwrite: true });
