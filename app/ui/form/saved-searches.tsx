@@ -100,9 +100,7 @@ function SavedSearchRowButton({
       iconPosition="left"
       title={label}
       onClick={onClick}
-      nativeButtonProps={
-        ariaControls ? { "aria-controls": ariaControls } : undefined
-      }
+      nativeButtonProps={ariaControls ? { "aria-controls": ariaControls } : undefined}
     >
       <span className={clsx("hidden", "lg:inline")}>{label}</span>
     </Button>
@@ -254,20 +252,20 @@ function ApplySavedSearchForm({ searches, current, onApply, onDelete }: ApplyFor
         />
       </form>
       <div className={clsx("flex", "flex-row", "justify-end", "gap-2")}>
-        <Button type="button" priority="secondary" onClick={() => applySavedSearchModal.close()}>
-          Annuler
-        </Button>
         <Button
           type="button"
-          priority="secondary"
+          priority="tertiary no outline"
           size="small"
           iconId="fr-icon-delete-line"
           iconPosition="left"
           disabled={!selected}
-          onClick={() => selected ? onDelete(selected) : (() => {})()}
+          onClick={() => (selected ? onDelete(selected) : (() => {})())}
           nativeButtonProps={{ "aria-controls": deleteSavedSearchModal.id }}
         >
           Supprimer
+        </Button>
+        <Button type="button" priority="secondary" onClick={() => applySavedSearchModal.close()}>
+          Annuler
         </Button>
         <Button type="submit" nativeButtonProps={{ form: APPLY_FORM_ID }}>
           Appliquer
