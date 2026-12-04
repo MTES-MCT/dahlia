@@ -64,7 +64,7 @@ applique aussitôt et échoue avant qu'on puisse corriger le SQL.
 
 ### Import de données
 
-`pnpm scrape:telerecours` (`data/cli/scrape-telerecours.ts`) : scrape l'API Télérecours et **upsert** en base. Nécessite `<JURIDICTION>_TELERECOURS_USERNAME/PASSWORD` dans `.env`. Args : `--jurisdiction TA069 --page 0 --size 30 --all --legalEntityDivisionIds 2488`. Documentation complète des options et du déroulé (phases A/B/C) dans le README, section « Import des données (scraping Télérecours) ».
+`pnpm scrape:telerecours` : scrape l'API Télérecours et **upsert** en base. Options, `.env`, phases A.0→E et exemples : [`data/cli/scrape-telerecours.md`](data/cli/scrape-telerecours.md). Identifiants : `<JURIDICTION>_TELERECOURS_USERNAME/PASSWORD` dans `.env`.
 
 **`--jurisdiction` des scripts CLI de `data/`** : désigne toujours une **juridiction Dahlia** (`Jurisdiction.shortName` : `TA069`, `TA069bis`…), jamais un code tribunal. Elle détermine trois choses :
 

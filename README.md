@@ -344,96 +344,9 @@ pour ne pas épingler `localhost` en HTTPS.
 
 ## Import des données (scraping Télérecours)
 
-Le script [data/cli/scrape-telerecours.ts](data/cli/scrape-telerecours.ts) interroge
-l'API Télérecours et **upsert** les dossiers en base. Il se lance via :
+Le CLI `pnpm scrape:telerecours` interroge l'API Télérecours et **upsert** les dossiers en base. **Documentation** (options, `.env`, phases, schémas d'échanges, exemples) : [data/cli/scrape-telerecours.md](data/cli/scrape-telerecours.md).
 
-```sh
-pnpm scrape:telerecours -- [options]
-```
-
-### Pré-requis (`.env`)
-
-Le script lit les variables d'environnement préfixées par le code de
-juridiction Dahlia (`--jurisdiction`, ex. `TA069_…` ou `TA069bis_…`). Ce code
-est stocké en base. L'en-tête `X-Jurisdiction-Code` reprend la même valeur,
-sauf si `<JURIDICTION>_TELERECOURS_JURISDICTION` la surcharge :
-
-| Variable                                 | Rôle                                                                                                                                                                                                                                                    |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                           | Connexion Postgres où les données sont upsertées                                                                                                                                                                                                        |
-| `<JURIDICTION>_TELERECOURS_USERNAME`     | Identifiant Télérecours (ex. `TA069_TELERECOURS_USERNAME`)                                                                                                                                                                                              |
-| `<JURIDICTION>_TELERECOURS_PASSWORD`     | Mot de passe Télérecours                                                                                                                                                                                                                                |
-| `<JURIDICTION>_TELERECOURS_DIVISIONS`    | Optionnel. IDs des divisions par défaut, séparés par des virgules (ex. `2488,1234`) — utilisé si `--legalEntityDivisionIds` n'est pas passé en CLI. Absent : aucun filtre de division.                                                                  |
-| `<JURIDICTION>_TELERECOURS_JURISDICTION` | Optionnel. Surcharge uniquement l'en-tête `X-Jurisdiction-Code`. La juridiction en base reste `--jurisdiction`, ce qui conserve le compte utilisé pour les synchros. Ex. `TA069bis_TELERECOURS_JURISDICTION=TA069` pour un second compte du TA de Lyon. |
-
-### Options
-
-| Option                           | Défaut                         | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| -------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--jurisdiction <code>`          | `TA069`                        | Juridiction Dahlia : préfixe des variables `<code>_TELERECOURS_*` et valeur stockée en base. L'en-tête API reprend ce code, sauf si `<code>_TELERECOURS_JURISDICTION` le surcharge.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `--page <n>`                     | `0`                            | Page de départ (0-based) pour la liste des dossiers (Phase A). Le script continue ensuite jusqu'à la dernière page.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `--size <n>`                     | `30`                           | Nombre de dossiers par page lors de l'appel à `/api/case-file`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `--sort <champ>`                 | `STATUS_DATE,desc`             | Critère de tri transmis tel quel à l'API (paramètre `sort`) sur chaque page de la liste.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `--all`                          | `false`                        | Récupère **tous** les dossiers sans filtre de statut. Sans ce flag, seuls les dossiers « en cours » sont demandés (groupes INPROGRESS de l'API Télérecours, hors « Terminé »).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `--legalEntityDivisionIds <ids>` | env `…_DIVISIONS`              | Liste d'IDs de divisions à filtrer, séparés par des virgules (ex. `2488,1234`). Surcharge la variable d'env. Sert aussi à cibler les dossiers à enrichir (Phases B/C).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `--anonymize`                    | hors prod, sauf `NO_ANONYMIZE` | Anonymise les acteurs (requérants/défendeurs) et leurs noms dans les textes du dossier (voir « Anonymisation des textes du dossier ») avant insertion en base. Défaut : activée sauf si `ENVIRONMENT=production` ou `NO_ANONYMIZE=true` (CLI et rafraîchissement depuis l'app). Surcharge : `--no-anonymize` / `--anonymize`.                                                                                                                                                                                                                                                                                                                                                            |
-| `--enrich <all\|ongoing\|none>`  | `ongoing`                      | Contrôle les Phases B et C : `ongoing` enrichit les dossiers actifs (hors « Terminé ») ; `all` inclut aussi les dossiers terminés ; `none` saute les Phases B et C. N'affecte pas la réconciliation (Phase A.5).                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `--update-piece-name`            | `false`                        | Phase B : renseigne le nom Dahlia (`dahliaName`) des pièces dont il est vide, à partir du nom de fichier : extension `.pdf` et préfixe `P_` retirés, identifiants Télérecours (9 chiffres ou plus, éventuellement suivis d'un index `-1`…) retirés en début et fin de nom, nombres de tête complétés à 3 chiffres, `_` remplacés par des espaces (ex. `P_20261021_34_requête.pdf` → `20261021 034 requête`) ; un courrier codé de la juridiction (`1083731924_notreq.pdf` → `Communication de la requête`) prend le nom de son type de pièce (cf. « Renommage des pièces »). Un nom déjà saisi n'est jamais écrasé. Chaque renommage est tracé dans `field_changes` (origine `scraper`). |
-| `--force-update-piece-name`      | `false`                        | Implique `--update-piece-name`. Renomme aussi les pièces **déjà nommées** à partir du nom de fichier, **sauf celles qu'un utilisateur a renommées** (ligne `origin = user` dans `field_changes`). Les noms posés par le scraper ou par `pnpm update:piece-names`, et les noms sans historique, sont recalculés. Sans effet (avertissement) avec `--enrich none`. Ex. `pnpm scrape:telerecours -- --jurisdiction TA069 --enrich ongoing --force-update-piece-name`.                                                                                                                                                                                                                       |
-| `--force`                        | `false`                        | Phases B et C : supprime les événements, les pièces (avec leurs métadonnées Dahlia : nom, commentaire) et les liens entre dossiers présents en base mais plus renvoyés par Télérecours pour le dossier. Utile pour nettoyer les données fusionnées par une collision d'identifiants.                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `--classify`                     | `false`                        | Exécute la Phase D : déduit `litigationType`, `rightType` et `summary` de chaque dossier du périmètre à partir de son texte (titre, décision). Voir « Classification automatique ».                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `--classify-overwrite`           | `false`                        | Implique `--classify`. Réécrit aussi les caractéristiques **déjà renseignées** (par défaut, seuls les champs vides sont remplis, pour ne pas écraser la saisie des utilisateurs).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `--document-ia`                  | `false`                        | Exécute la Phase E : interprétation DocumentIA des décisions COMED du périmètre (cf. `--enrich`). Voir « Interprétation DocumentIA des décisions COMED ».                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `--force-document-ia`            | `false`                        | Implique `--document-ia`. Réinterprète aussi les pièces déjà interprétées, et remplace le n° ComDalo / la date COMED déjà renseignés s'ils diffèrent de la décision la plus récente (y compris une saisie manuelle).                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `--dry-run`                      | `false`                        | Qualification automatique sans écriture : la Phase D et le report des décisions COMED de la Phase E (n° ComDalo, date COMED, `dahliaType` des pièces) affichent les changements prévus sans les écrire. Les phases A à C et le stockage des interprétations DocumentIA écrivent normalement.                                                                                                                                                                                                                                                                                                                                                                                             |
-| `--help`, `-h`                   | —                              | Affiche la liste des options et quitte sans rien scraper.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-
-### Anonymisation des textes du dossier
-
-Avec `--anonymize` (et lors du rafraîchissement d'un dossier hors production,
-sauf `NO_ANONYMIZE=true`),
-les noms des personnes physiques du dossier (parties, représentants, acteurs des
-événements) sont remplacés par leurs faux noms dans le titre du dossier, le
-dispositif de la dernière décision (`operativePart`), les commentaires
-d'événements et les noms de pièces (`fileName`, `originalFileName`,
-`dahliaName`). Les e-mails complémentaires du dossier
-(`directoryComplementaryEmails`), quand ils sont renseignés, deviennent
-`fake@example.fr`. Un dossier lié importé sans enrichissement (Phase C) ne connaît
-que ses acteurs principaux. La comparaison ignore la casse, les accents
-et les séparateurs. Elle porte sur des mots entiers : un nom collé à un autre mot
-(`requeteDupont.pdf`) n'est pas reconnu. Les noms des personnes morales restent
-inchangés, comme dans `anonymizeActor`.
-
-Les vrais noms n'existent qu'à la réponse de Télérecours : `pnpm
-update:piece-names` ne peut pas nettoyer une base déjà anonymisée. Il faut
-relancer le scraping, qui nettoie aussi les noms Dahlia déjà posés et
-l'historique `field_changes` de ces pièces. Pour inclure les dossiers terminés :
-
-```sh
-pnpm scrape:telerecours -- --enrich all --anonymize
-```
-
-### Déroulé du script
-
-1. **Phase A** — scrape la liste `/api/case-file` (paginée) et upsert chaque dossier
-   avec ses entités de base (acteurs, statut, urgence, division, dernière audience…).
-2. **Phase B** _(sautée si `--enrich none`)_ — pour chaque dossier en base
-   dans les divisions ciblées (hors « Terminé », sauf `--enrich all`), récupère
-   le détail enrichi, **toutes** les audiences, les mesures (events) et les pièces
-   jointes.
-3. **Phase C** _(sautée si `--enrich none`)_ — crée les liens entre dossiers liés
-   (`related-case-files`) pour les mêmes dossiers cibles. Un dossier lié absent
-   de la base est d'abord importé depuis son détail Télérecours (avec, en
-   `--enrich all`, ses acteurs, audiences, mesures et pièces jointes). Si
-   Télérecours le refuse (compte sans droit sur le dossier, champs requis
-   manquants…), un avertissement est affiché et le lien n'est pas créé.
-4. **Phase D** _(exécutée uniquement avec `--classify`)_ — applique le moteur de
-   règles de classification aux dossiers du périmètre (voir « Classification
-   automatique des dossiers » plus bas).
-5. **Phase E** _(exécutée uniquement avec `--document-ia`)_ — envoie à DocumentIA
-   les décisions COMED candidates des dossiers du périmètre (hors « Terminé »,
-   sauf `--enrich all`) qui ne sont pas encore interprétées (voir
-   « Interprétation DocumentIA des décisions COMED » plus bas).
+L'anonymisation au scrape et au rafraîchissement dossier suit les mêmes règles (`syncAnonymizeByDefault()`, détail dans le fichier ci-dessus). Les phases D (classification) et E (DocumentIA) sont aussi décrites dans les sections [Classification automatique des dossiers](#classification-automatique-des-dossiers) et [Interprétation DocumentIA des décisions COMED](#interprétation-documentia-des-décisions-comed) ; le scrape peut les enchaîner via `--classify` et `--document-ia`.
 
 ### Suivi de synchronisation Télérecours
 
@@ -498,98 +411,7 @@ pnpm update:piece-names -- --jurisdiction TA069 --force-update-piece-name
 Options : `--jurisdiction <code>` (défaut : tous les tribunaux), `--dry-run`,
 `--force-update-piece-name`, `--verbose`, `--help`.
 
-### Exemples
-
-```sh
-# Scrape complet de la juridiction par défaut (TA069), divisions issues de l'env
-pnpm scrape:telerecours
-
-# Cibler une juridiction et des divisions précises
-pnpm scrape:telerecours -- --jurisdiction TA069 --legalEntityDivisionIds 2488
-
-# Récupérer tous les dossiers quelques soit leur statut
-pnpm scrape:telerecours -- --all
-
-# Enrichir aussi les dossiers au statut « Terminé » (phases B et C)
-pnpm scrape:telerecours -- --enrich all
-
-# Tester rapidement la seule Phase A, anonymisée, sur une page
-pnpm scrape:telerecours -- --page 0 --size 30 --enrich none --anonymize
-
-# Scrape complet + classification automatique des dossiers (champs vides uniquement)
-pnpm scrape:telerecours -- --classify
-
-# Idem, en recalculant aussi les caractéristiques déjà renseignées
-pnpm scrape:telerecours -- --classify-overwrite
-
-# Scrape complet + interprétation DocumentIA des décisions COMED pas encore interprétées
-pnpm scrape:telerecours -- --document-ia
-
-# Afficher l'aide (liste des options)
-pnpm scrape:telerecours -- --help
-```
-
-### Architecture du code
-
-Le code de scraping est organisé par responsabilité sous `data/`, depuis
-l'entrypoint CLI jusqu'à la couche de persistance :
-
-```text
-data/
-  cli/
-    scrape-telerecours.ts      # entrypoint mince : wiring Prisma + client → runScrape → exit
-    parse-args.ts              # parseArgs / getEnv / parseDivisionIds (fonctions pures)
-    classify-case-files.ts     # entrypoint du script de classification (pnpm classify:case-files)
-    parse-classify-args.ts     # parseClassifyArgs (fonction pure)
-    flag-requete-favorites.ts  # rattrapage : marque en favori les pièces « Requête » (pnpm flag:requete-favorites)
-    update-piece-names.ts      # renomme les pièces en base depuis leur nom de fichier (pnpm update:piece-names)
-  telerecours/
-    client.ts                  # TelerecoursClient — méthodes typées (renvoient les DTO)
-    client.interface.ts        # interface TelerecoursClient = le « seam » que les tests mockent
-    http.ts                    # fetchWithRetry, backoff, describeError, content-disposition
-    auth.ts                    # flux d'authentification OIDC / PKCE
-    types.ts                   # DTO de l'API Télérecours
-  persistence/
-    upsert-case-file.ts        # upsertCaseFile + upsertActor (vue liste)
-    enrich-case-file.ts        # enrichCaseFile + upserts détail / audiences / events / pièces
-    attached-file-dahlia-name.ts # renommage des pièces (dahliaName) + historique field_changes
-    paginate.ts                # helper de pagination des endpoints Télérecours
-  scrape/
-    pipeline.ts                # Args, ScrapeDeps, runScrape (orchestration A → A.5 → B → C → D)
-    phase-a-list.ts            # phaseA + reconcileDeleted (Phase A.5, soft-delete)
-    phase-b-enrich.ts          # phaseB
-    phase-c-related.ts         # phaseC + linkRelatedCaseFiles
-    phase-d-classify.ts        # phaseD — classification (opt-in via --classify)
-    where.ts                   # divisionWhere / scrapedPerimeterWhere (fragments Prisma, purs)
-  classification/
-    types.ts                   # champs analysés, attributs déduits, forme d'une règle
-    normalize.ts               # normalizeText (minuscules, sans accent, ponctuation aplatie)
-    rules.ts                   # DEFAULT_RULES — le moteur de règles, ordonné et commenté
-    engine.ts                  # classify() — applique les règles (pure, sans I/O)
-    classify-case-files.ts     # lecture/écriture Prisma + planCaseFileUpdate (option de réécriture)
-    classification-csv.ts      # toClassificationCsv — rendu CSV du résultat (--export-csv)
-  anonymize.ts                 # anonymisation des acteurs et de leurs noms dans les textes
-  telecharge-fichier.ts        # script standalone de téléchargement de pièce (pnpm download:dev)
-```
-
-Trois principes guident cette organisation :
-
-1. **Injection de dépendances (`ScrapeDeps`)** — la pipeline et les phases
-   reçoivent `{ prisma, client, rateLimitMs }` au lieu d'instancier Prisma et le
-   client eux-mêmes ou de lire un singleton global. C'est ce qui rend chaque
-   phase testable avec un faux client et un Prisma mocké.
-2. **Client typé (`TelerecoursClient`)** — les méthodes du client renvoient
-   directement les DTO (`PagedResponse<CaseFile>`, `CaseFileDetail`…). L'interface
-   `client.interface.ts` est le contrat partagé entre l'implémentation réelle
-   (`client.ts`) et le faux client des tests : un fixture qui dévie de la forme
-   attendue échoue à la compilation.
-3. **Phases A.5 (réconciliation)** — après la Phase A, tout dossier présent en
-   base dans le périmètre scrapé mais **absent** de la liste renvoyée par
-   Télérecours est marqué supprimé (soft-delete `isDeleted`/`deletedAt`). Le
-   périmètre reflète le scope du scrape (juridiction Dahlia `--jurisdiction`,
-   divisions ciblées, et hors « Terminé » sans `--all`).
-
-La webapp réutilise une partie de ce code : `enrichCaseFile`
+La webapp réutilise une partie du pipeline de scraping (détail dans [data/cli/scrape-telerecours.md](data/cli/scrape-telerecours.md)) : `enrichCaseFile`
 (`data/persistence/enrich-case-file.ts`), `getTelerecoursCaseFileClient` et
 `describeError` (`data/telerecours/`) servent au rafraîchissement d'un dossier et
 au téléchargement de pièces depuis l'UI. Les appels Télérecours déclenchés
@@ -599,27 +421,6 @@ par minute (`telerecours_sync_rate_limits`, `rate-limiter-flexible`, un point
 par synchronisation ou par pièce récupérée) : au-delà, la route répond `429`
 avec `Retry-After` et Télérecours n'est pas appelé. Une archive ZIP ne peut
 pas demander plus de 20 pièces distinctes en une seule requête.
-
-### Tests
-
-La suite est lancée avec `pnpm test` (Vitest). Le scraping est testé **sans
-réseau ni base réelle**, en mockant l'API Télérecours à deux niveaux :
-
-- **Niveau pipeline / mapping** (la majorité des tests) — un faux client
-  implémentant `TelerecoursClient` (`data/test-support/fake-client.ts`) renvoie
-  des fixtures typées (`data/test-support/fixtures.ts`), et Prisma est mocké via
-  `mockDeep<PrismaClient>()` (`vitest-mock-extended`). On vérifie ainsi
-  l'orchestration des phases, la pagination, la réconciliation (soft-delete), le
-  mapping DTO → Prisma et la dérivation du `lastProducer`.
-- **Niveau client HTTP** — quelques tests stubbent `fetch`
-  (`vi.stubGlobal("fetch", …)`) pour couvrir ce que le mock d'interface ne voit
-  pas : retry sur 429/5xx, `AuthenticationError` sur 401 (déclenchant la
-  reconnexion en amont), et le parsing de l'en-tête `Content-Disposition`.
-
-Les fonctions pures (`parseArgs`, `divisionWhere`/`scrapedPerimeterWhere`,
-`describeError`, `findLastProducerId`) ont des tests unitaires directs. Le délai
-de rate-limiting (`rateLimitMs`) est injectable et fixé à `0` dans les tests pour
-ne pas attendre réellement.
 
 ## Classification automatique des dossiers
 
@@ -669,8 +470,7 @@ Les dossiers sans titre (`NULL` ou vide) sont ignorés : ils n'ont aucun texte �
 analyser, ils ne sont donc ni comptés ni listés dans les non-reconnus.
 
 La même fonctionnalité est disponible pendant la synchronisation Télérecours via
-`--classify` (activer la Phase D) et `--classify-overwrite` (activer la phase +
-réécrire les champs existants). Les dossiers soft-supprimés sont toujours exclus.
+`--classify` et `--classify-overwrite` (phase D, cf. [scrape-telerecours.md](data/cli/scrape-telerecours.md)). Les dossiers soft-supprimés sont toujours exclus.
 
 ### Fonctionnement du moteur de règles
 
