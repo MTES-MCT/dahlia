@@ -788,7 +788,13 @@ pnpm interpret:comed -- --jurisdiction TA034 --enrich all
 pnpm interpret:comed -- --force-document-ia
 # Voir ce qui serait reporté sur les dossiers, sans l'écrire
 pnpm interpret:comed -- --dry-run
+# Reporter seulement les pièces déjà interprétées, sans appel à DocumentIA
+# (ex. quota DocumentIA épuisé)
+pnpm interpret:comed -- --jurisdiction TA093 --apply-only
 ```
+
+Avec `--apply-only`, ni les identifiants Télérecours ni la configuration
+DocumentIA ne sont nécessaires.
 
 Variables d'environnement : `DOCUMENT_IA_URL`, `DOCUMENT_IA_API_KEY` (et,
 optionnelles, `DOCUMENT_IA_WORKFLOW_ID`, `DOCUMENT_IA_POLL_INTERVAL_MS`,

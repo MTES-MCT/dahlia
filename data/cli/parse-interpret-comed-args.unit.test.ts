@@ -21,6 +21,13 @@ describe("parseInterpretComedArgs", () => {
     ).toEqual({ jurisdiction: "TA034", enrich: "all", forceDocumentIa: true, help: false });
   });
 
+  it("reads --apply-only and --dry-run", () => {
+    expect(parseInterpretComedArgs(argv("--apply-only", "--dry-run"))).toMatchObject({
+      applyOnly: true,
+      dryRun: true,
+    });
+  });
+
   it("rejects an invalid --enrich value", () => {
     expect(() => parseInterpretComedArgs(argv("--enrich", "none"))).toThrow(/all \| ongoing/);
     expect(() => parseInterpretComedArgs(argv("--enrich"))).toThrow(/all \| ongoing/);

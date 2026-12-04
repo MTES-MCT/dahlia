@@ -6,8 +6,7 @@ encore interprétée à DocumentIA pour confirmer qu'il s'agit d'une décision C
 et en extraire les métadonnées (table attached_file_interpretations).
 Reporte ensuite la décision COMED la plus récente de chaque dossier (n° ComDalo,
 date de décision, champs vides uniquement sauf --force-document-ia, à valider
-par un agent) et type les
-pièces confirmées « décision COMED ».
+par un agent) et type les pièces confirmées « décision COMED ».
 
   --jurisdiction <code>    Limite à une juridiction Dahlia (ex. TA069, TA069bis), comme
                            scrape:telerecours. Défaut : toutes les juridictions.
@@ -20,6 +19,8 @@ pièces confirmées « décision COMED ».
   --dry-run                Interprète et stocke les résultats DocumentIA, mais n'écrit ni le
                            n° ComDalo / la date COMED du dossier, ni le type des pièces ;
                            affiche les changements prévus.
+  --apply-only             N'appelle ni Télérecours ni DocumentIA : reporte seulement les
+                           pièces déjà interprétées (cumulable avec --dry-run).
   --help, -h               Affiche cette aide.
 
 Variables d'environnement : DOCUMENT_IA_URL, DOCUMENT_IA_API_KEY (cf. .env.example).
@@ -34,6 +35,8 @@ export interface InterpretComedCliArgs {
   forceDocumentIa: boolean;
   // Absent means false.
   dryRun?: boolean;
+  // Skip DocumentIA: only copy the stored interpretations. Absent means false.
+  applyOnly?: boolean;
   help: boolean;
 }
 
@@ -70,6 +73,8 @@ export function parseInterpretComedArgs(argv: string[] = process.argv): Interpre
       args.forceDocumentIa = true;
     } else if (arg === "--dry-run") {
       args.dryRun = true;
+    } else if (arg === "--apply-only") {
+      args.applyOnly = true;
     } else if (arg === "--help" || arg === "-h") {
       args.help = true;
     } else {
