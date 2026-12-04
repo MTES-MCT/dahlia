@@ -112,7 +112,7 @@ export const config = {
 
 ### Next.js 16+: `proxy.ts`
 
-Renamed for clarity - same capabilities, different names:
+Renamed for clarity - same capabilities. Only the file and the function are renamed; the matcher export is still named `config`:
 
 ```ts
 // proxy.ts (root of project)
@@ -124,15 +124,21 @@ export function proxy(request: NextRequest) {
   return NextResponse.next();
 }
 
-export const proxyConfig = {
+export const config = {
   matcher: ["/dashboard/:path*", "/api/:path*"],
 };
 ```
 
-| Version | File            | Export         | Config        |
-| ------- | --------------- | -------------- | ------------- |
-| v14-15  | `middleware.ts` | `middleware()` | `config`      |
-| v16+    | `proxy.ts`      | `proxy()`      | `proxyConfig` |
+| Version | File            | Export         | Config   |
+| ------- | --------------- | -------------- | -------- |
+| v14-15  | `middleware.ts` | `middleware()` | `config` |
+| v16+    | `proxy.ts`      | `proxy()`      | `config` |
+
+> ⚠ There is no `proxyConfig` export: Next.js only reads `config` (see
+> `node_modules/next/dist/build/analysis/get-page-static-info.js`). Any other
+> name is silently ignored and the proxy then runs on every request, static
+> assets included. For the installed version, the bundled docs in
+> `node_modules/next/dist/docs/` are the source of truth.
 
 **Migration**: Run `npx @next/codemod@latest upgrade` to auto-rename.
 
