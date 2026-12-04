@@ -74,7 +74,7 @@ describe("CaseFileQualificationPanel", () => {
       expect(link.getAttribute("rel")).toBe("noopener noreferrer");
     });
 
-    it("masque « Voir la requête » sans pièce requête ou sans champ à valider", () => {
+    it("masque « Voir la requête » sans pièce requête, l'affiche sinon même sans champ à valider", () => {
       renderPanel({
         fieldsToReview: ["litigationType"],
         requetePieceDataUrl: null,
@@ -86,7 +86,9 @@ describe("CaseFileQualificationPanel", () => {
         fieldsToReview: [],
         requetePieceDataUrl: "/case_files/TA069/2600001/pieces/enc-req/data",
       });
-      expect(screen.queryByRole("link", { name: "Voir la requête" })).toBeNull();
+      expect(screen.getByRole("link", { name: "Voir la requête" }).getAttribute("href")).toBe(
+        "/case_files/TA069/2600001/pieces/enc-req/data",
+      );
     });
 
     it("garde le libellé « Enregistrer » quand aucun champ n'est à valider", () => {

@@ -19,6 +19,7 @@ vi.mock("@/app/lib/data/attached-files", () => ({
   fetchCaseFilePiecesFiltered: vi.fn(),
   fetchCommentedPieces: vi.fn(),
   fetchRequetePiece: vi.fn(),
+  fetchComedDecisions: vi.fn(async () => []),
 }));
 
 vi.mock(

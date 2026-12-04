@@ -111,16 +111,23 @@ export function comedDecisionValuesOf(
 
 // Most recent decision: latest extracted decision date first (undated last),
 // then latest pièce deposit date.
-export function mostRecentComedDecision(
-  decisions: readonly ComedDecisionValues[],
-): ComedDecisionValues | null {
+export function mostRecentComedDecision<T extends ComedDecisionValues>(
+  decisions: readonly T[],
+): T | null {
+  return decisions.reduce<T | null>(
+    (latest, decision) =>
+      !latest || compareComedDecisions(decision, latest) > 0 ? decision : latest,
+    null,
+  );
+}
+
+// Chronological order (oldest first), same criteria as mostRecentComedDecision.
+export function compareComedDecisions(a: ComedDecisionValues, b: ComedDecisionValues): number {
   const time = (date: Date | null) => date?.getTime() ?? Number.NEGATIVE_INFINITY;
-  return decisions.reduce<ComedDecisionValues | null>((latest, decision) => {
-    if (!latest) return decision;
-    const byDecisionDate = time(decision.dateDecision) - time(latest.dateDecision);
-    if (byDecisionDate !== 0) return byDecisionDate > 0 ? decision : latest;
-    return decision.eventCreationDate > latest.eventCreationDate ? decision : latest;
-  }, null);
+  return (
+    time(a.dateDecision) - time(b.dateDecision) ||
+    a.eventCreationDate.getTime() - b.eventCreationDate.getTime()
+  );
 }
 
 // Both values come from the most recent decision. Without `overwrite`, only
