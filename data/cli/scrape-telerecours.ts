@@ -18,7 +18,6 @@ async function main(): Promise<number> {
   }
 
   const client = getTelerecoursCaseFileClient(telerecoursCredentials(args.jurisdiction));
-  // Built up front so a missing DocumentIA configuration fails before the scrape.
   const documentIa = args.documentIa
     ? createDocumentIaClient(documentIaConfigFromEnv())
     : undefined;

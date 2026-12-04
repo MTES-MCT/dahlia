@@ -28,6 +28,12 @@ export interface DocumentIaConfig {
   timeoutMs: number;
 }
 
+export function isDocumentIaEnvConfigured(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return Boolean(env.DOCUMENT_IA_URL && env.DOCUMENT_IA_API_KEY);
+}
+
 export function documentIaConfigFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): DocumentIaConfig {
