@@ -1,5 +1,4 @@
 import { describe, it, expect } from "vitest";
-import { parseSensDecision } from "@/app/lib/data/attached-files";
 import { compareComedDecisions } from "@/data/comed/apply-comed-decisions";
 
 const decision = (encodedFileId: string, dateDecision: string | null, deposit: string) => ({
@@ -7,15 +6,7 @@ const decision = (encodedFileId: string, dateDecision: string | null, deposit: s
   numeroRecours: null,
   dateDecision: dateDecision ? new Date(dateDecision) : null,
   eventCreationDate: new Date(deposit),
-});
-
-describe("parseSensDecision", () => {
-  it("garde le texte extrait, sinon null", () => {
-    expect(parseSensDecision({ sens_decision: "  Rejet " })).toBe("Rejet");
-    expect(parseSensDecision({ sens_decision: "" })).toBeNull();
-    expect(parseSensDecision({ sens_decision: 3 })).toBeNull();
-    expect(parseSensDecision(null)).toBeNull();
-  });
+  sensDecision: null,
 });
 
 describe("compareComedDecisions", () => {

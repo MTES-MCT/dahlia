@@ -3,7 +3,8 @@
 // Automated scripts write some qualification fields and log each change in
 // `field_changes` (model CaseFile): the classifier (data/cli/classify-case-files.ts)
 // for litigationType / rightType, and the COMED interpretation
-// (data/comed/apply-comed-decisions.ts) for comDaloNumber / comedDecisionDate.
+// (data/comed/apply-comed-decisions.ts) for comDaloNumber / comedDecisionDate /
+// comedDecisionSens.
 // An agent must review those values: the block asks for it as long as an
 // automated change is more recent than the last validation.
 
@@ -14,6 +15,7 @@ export const CLASSIFIER_QUALIFICATION_FIELDS = [
   "rightType",
   "comDaloNumber",
   "comedDecisionDate",
+  "comedDecisionSens",
 ] as const;
 
 export type ClassifierQualificationField = (typeof CLASSIFIER_QUALIFICATION_FIELDS)[number];

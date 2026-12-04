@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { LitigationType, RightType, type Prisma } from "@prisma/client";
+import { ComedDecisionSens, LitigationType, RightType, type Prisma } from "@prisma/client";
 import type { ProductionDeadlineType } from "@prisma/client";
 import { PRODUCTION_DEADLINE_TYPE_VALUES } from "@/app/lib/case-file-enums";
 import { prisma } from "@/app/lib/prisma";
@@ -293,6 +293,13 @@ async function parseQualificationFields(
   if (comedDecisionDate === "invalid") {
     return { ok: false, error: "Date de la décision de la COMED invalide." };
   }
+  const comedDecisionSens = parseEnumValue(
+    ComedDecisionSens,
+    String(formData.get("comedDecisionSens") ?? "").trim(),
+  );
+  if (comedDecisionSens.invalid) {
+    return { ok: false, error: "Sens de la décision COMED invalide." };
+  }
 
   return {
     ok: true,
@@ -300,6 +307,7 @@ async function parseQualificationFields(
       ...classification.data,
       comDaloNumber: comDaloNumber || null,
       comedDecisionDate,
+      comedDecisionSens: comedDecisionSens.value,
     },
   };
 }

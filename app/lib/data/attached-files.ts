@@ -143,12 +143,6 @@ export async function fetchRequetePiece(key: CaseFileKey) {
   });
 }
 
-// DocumentIA "sens_decision" as extracted (free text), null when missing.
-export function parseSensDecision(metadata: unknown): string | null {
-  const value = (metadata as Record<string, unknown> | null | undefined)?.sens_decision;
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
-}
-
 // COMED decision pièces of a case file with their DocumentIA values, oldest
 // first: the last one feeds the qualification block, the others the
 // "Décisions de COMED liées" block.
@@ -167,10 +161,9 @@ export async function fetchComedDecisions(key: CaseFileKey) {
     },
   });
   return files
-    .map((f) => ({
-      ...comedDecisionValuesOf(f.encodedFileId, f.eventCreationDate, f.interpretation?.metadata),
-      sensDecision: parseSensDecision(f.interpretation?.metadata),
-    }))
+    .map((f) =>
+      comedDecisionValuesOf(f.encodedFileId, f.eventCreationDate, f.interpretation?.metadata),
+    )
     .toSorted(compareComedDecisions);
 }
 

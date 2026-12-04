@@ -167,6 +167,7 @@ export async function CaseFileTabs({
               rightType={caseFile.rightType}
               comDaloNumber={caseFile.comDaloNumber}
               comedDecisionDate={caseFile.comedDecisionDate}
+              comedDecisionSens={caseFile.comedDecisionSens}
               productionDeadlineType={caseFile.productionDeadlineType}
               productionDeadlineDate={caseFile.productionDeadlineDate}
               tags={toCaseFileTagViews(caseFile.caseFileTags)}

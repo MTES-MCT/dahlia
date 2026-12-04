@@ -1,4 +1,9 @@
-import type { LitigationType, ProductionDeadlineType, RightType } from "@prisma/client";
+import type {
+  ComedDecisionSens,
+  LitigationType,
+  ProductionDeadlineType,
+  RightType,
+} from "@prisma/client";
 
 export type { ProductionDeadlineType };
 
@@ -73,6 +78,26 @@ export function litigationTypeShortLabel(
 
 export function rightTypeLabel(value: RightType | null | undefined): string | undefined {
   return value ? RIGHT_TYPE_LABELS[value] : undefined;
+}
+
+// Display order of the "Sens de la décision COMED" select.
+export const COMED_DECISION_SENS_LABELS: Record<ComedDecisionSens, string> = {
+  PRIORITAIRE_URGENT: "Prioritaire et urgent",
+  NON_PRIORITAIRE: "Non prioritaire",
+  REJET: "Rejet",
+  IRRECEVABLE: "Irrecevable",
+  REORIENTATION_HEBERGEMENT: "Réorientation vers un hébergement",
+  SANS_OBJET: "Sans objet",
+};
+
+export const COMED_DECISION_SENS_OPTIONS = (
+  Object.entries(COMED_DECISION_SENS_LABELS) as [ComedDecisionSens, string][]
+).map(([value, label]) => ({ value, label }));
+
+export function comedDecisionSensLabel(
+  value: ComedDecisionSens | null | undefined,
+): string | undefined {
+  return value ? COMED_DECISION_SENS_LABELS[value] : undefined;
 }
 
 export const PRODUCTION_DEADLINE_TYPE_LABELS: Record<ProductionDeadlineType, string> = {
