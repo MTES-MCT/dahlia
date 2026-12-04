@@ -6,7 +6,7 @@ import type { Pool } from "pg";
 // parallel script before it can hammer the jurisdiction's shared Télérecours
 // credentials or the database.
 // The public message says "une minute", so this window stays 60 seconds.
-export const TELERECOURS_SYNC_RATE_LIMIT_POINTS = 20;
+export const TELERECOURS_SYNC_RATE_LIMIT_POINTS = 60;
 export const TELERECOURS_SYNC_RATE_LIMIT_DURATION_SECONDS = 60;
 
 export const TELERECOURS_SYNC_RATE_LIMIT_TABLE = "telerecours_sync_rate_limits";

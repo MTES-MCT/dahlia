@@ -119,11 +119,11 @@ describe("GET /case_files/[jurisdictionCode]/[caseFileNumber]/pieces/download", 
   });
 
   it("returns 400 when too many piece ids are provided", async () => {
-    const ids = Array.from({ length: 21 }, (_, index) => `file-${index}`);
+    const ids = Array.from({ length: 61 }, (_, index) => `file-${index}`);
     const response = await GET(downloadRequest(ids), routeContext());
 
     expect(response.status).toBe(400);
-    expect(await response.text()).toBe("Trop de pièces sélectionnées (maximum 20)");
+    expect(await response.text()).toBe(`Trop de pièces sélectionnées (maximum 60)`);
     expect(mockedFetchCaseFileDetail).not.toHaveBeenCalled();
   });
 
@@ -219,9 +219,7 @@ describe("GET /case_files/[jurisdictionCode]/[caseFileNumber]/pieces/download", 
   it("sanitizes zip entry names that contain path separators", async () => {
     mockedFetchCaseFileDetail.mockResolvedValue(CASE_FILE as never);
     mockedFetchAttachedFile.mockResolvedValue(attachedFile("file-1") as never);
-    mockedFetchPieceContent.mockResolvedValue(
-      pieceContent("../../.ssh/authorized_keys.pdf", 0x51),
-    );
+    mockedFetchPieceContent.mockResolvedValue(pieceContent("../../.ssh/authorized_keys.pdf", 0x51));
 
     const response = await GET(downloadRequest(["file-1"]), routeContext());
 
@@ -250,13 +248,15 @@ describe("GET /case_files/[jurisdictionCode]/[caseFileNumber]/pieces/download", 
   });
 
   it("returns 429 with Retry-After when the Télérecours budget is spent", async () => {
-    const { TelerecoursUserRateLimitedError } = await import(
-      "@/app/lib/telerecours-user-rate-limited-error"
-    );
+    const { TelerecoursUserRateLimitedError } =
+      await import("@/app/lib/telerecours-user-rate-limited-error");
     mockedFetchCaseFileDetail.mockResolvedValue(CASE_FILE as never);
     mockedFetchAttachedFile.mockResolvedValue(attachedFile("file-1") as never);
     mockedFetchPieceContent.mockRejectedValue(
-      new TelerecoursUserRateLimitedError("Trop d'appels Télérecours. Réessayez dans une minute.", 9),
+      new TelerecoursUserRateLimitedError(
+        "Trop d'appels Télérecours. Réessayez dans une minute.",
+        9,
+      ),
     );
 
     const response = await GET(downloadRequest(["file-1"]), routeContext());
