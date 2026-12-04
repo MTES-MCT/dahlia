@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@prisma/client";
+import type { ComedDecisionSens, Prisma, PrismaClient } from "@prisma/client";
 import { fieldChangeData, fieldChangeTargetCaseFile } from "../../app/lib/field-change";
 import { COMED_DOCUMENT_TYPE } from "../document-ia/client";
 import type { ComedJurisdictionFilter } from "./find-comed-decisions";
@@ -25,7 +25,7 @@ export interface ApplyComedStats {
   caseFilesWithDecision: number;
   // Case files written (or that would be, in dry-run).
   caseFilesUpdated: number;
-  fields: { comDaloNumber: number; comedDecisionDate: number };
+  fields: { comDaloNumber: number; comedDecisionDate: number; comedDecisionSens: number };
   // Pièces typed DECISION_COMED, and pièces whose DECISION_COMED type was
   // withdrawn after a re-interpretation (or that would be, in dry-run).
   piecesTyped: number;
@@ -36,7 +36,7 @@ export function emptyApplyComedStats(): ApplyComedStats {
   return {
     caseFilesWithDecision: 0,
     caseFilesUpdated: 0,
-    fields: { comDaloNumber: 0, comedDecisionDate: 0 },
+    fields: { comDaloNumber: 0, comedDecisionDate: 0, comedDecisionSens: 0 },
     piecesTyped: 0,
     piecesUntyped: 0,
   };
@@ -48,6 +48,7 @@ export function addApplyComedStats(total: ApplyComedStats, part: ApplyComedStats
   total.caseFilesUpdated += part.caseFilesUpdated;
   total.fields.comDaloNumber += part.fields.comDaloNumber;
   total.fields.comedDecisionDate += part.fields.comedDecisionDate;
+  total.fields.comedDecisionSens += part.fields.comedDecisionSens;
   total.piecesTyped += part.piecesTyped;
   total.piecesUntyped += part.piecesUntyped;
 }
@@ -58,6 +59,7 @@ export interface ComedDecisionValues {
   eventCreationDate: Date;
   numeroRecours: string | null;
   dateDecision: Date | null;
+  sensDecision: ComedDecisionSens | null;
 }
 
 export interface ComedCaseFileState {
@@ -65,9 +67,14 @@ export interface ComedCaseFileState {
   caseFileNumber: string;
   comDaloNumber: string | null;
   comedDecisionDate: Date | null;
+  comedDecisionSens: ComedDecisionSens | null;
 }
 
-export type ComedCaseFileUpdate = { comDaloNumber?: string; comedDecisionDate?: Date };
+export type ComedCaseFileUpdate = {
+  comDaloNumber?: string;
+  comedDecisionDate?: Date;
+  comedDecisionSens?: ComedDecisionSens;
+};
 
 // yyyy-mm-dd or dd/mm/yyyy, as a UTC midnight (the column is a @db.Date).
 export function parseComedDate(value: unknown): Date | null {
@@ -95,6 +102,22 @@ export function parseNumeroRecours(value: unknown): string | null {
   return raw && raw.length <= COM_DALO_NUMBER_MAX_LENGTH ? raw : null;
 }
 
+// DocumentIA "sens_decision" codes (as observed in the extractions). Unknown
+// codes are ignored: the agent fills the field by hand.
+const SENS_DECISION_BY_CODE: Record<string, ComedDecisionSens> = {
+  prioritaire_urgent: "PRIORITAIRE_URGENT",
+  non_prioritaire: "NON_PRIORITAIRE",
+  rejet: "REJET",
+  irrecevable: "IRRECEVABLE",
+  reorientation: "REORIENTATION_HEBERGEMENT",
+  sans_objet: "SANS_OBJET",
+};
+
+export function parseComedDecisionSens(value: unknown): ComedDecisionSens | null {
+  if (typeof value !== "string") return null;
+  return SENS_DECISION_BY_CODE[value.trim().toLowerCase()] ?? null;
+}
+
 export function comedDecisionValuesOf(
   encodedFileId: string,
   eventCreationDate: Date,
@@ -106,24 +129,32 @@ export function comedDecisionValuesOf(
     eventCreationDate,
     numeroRecours: parseNumeroRecours(values.numero_recours),
     dateDecision: parseComedDate(values.date_decision),
+    sensDecision: parseComedDecisionSens(values.sens_decision),
   };
 }
 
 // Most recent decision: latest extracted decision date first (undated last),
 // then latest pièce deposit date.
-export function mostRecentComedDecision(
-  decisions: readonly ComedDecisionValues[],
-): ComedDecisionValues | null {
-  const time = (date: Date | null) => date?.getTime() ?? Number.NEGATIVE_INFINITY;
-  return decisions.reduce<ComedDecisionValues | null>((latest, decision) => {
-    if (!latest) return decision;
-    const byDecisionDate = time(decision.dateDecision) - time(latest.dateDecision);
-    if (byDecisionDate !== 0) return byDecisionDate > 0 ? decision : latest;
-    return decision.eventCreationDate > latest.eventCreationDate ? decision : latest;
-  }, null);
+export function mostRecentComedDecision<T extends ComedDecisionValues>(
+  decisions: readonly T[],
+): T | null {
+  return decisions.reduce<T | null>(
+    (latest, decision) =>
+      !latest || compareComedDecisions(decision, latest) > 0 ? decision : latest,
+    null,
+  );
 }
 
-// Both values come from the most recent decision. Without `overwrite`, only
+// Chronological order (oldest first), same criteria as mostRecentComedDecision.
+export function compareComedDecisions(a: ComedDecisionValues, b: ComedDecisionValues): number {
+  const time = (date: Date | null) => date?.getTime() ?? Number.NEGATIVE_INFINITY;
+  return (
+    time(a.dateDecision) - time(b.dateDecision) ||
+    a.eventCreationDate.getTime() - b.eventCreationDate.getTime()
+  );
+}
+
+// All values come from the most recent decision. Without `overwrite`, only
 // empty fields are filled: a value already stored (by an agent or a previous
 // run) is kept. With it, a stored value that differs is replaced. A value the
 // decision does not provide never clears the field.
@@ -146,6 +177,13 @@ export function planComedCaseFileUpdate(
     decision.dateDecision.getTime() !== current.comedDecisionDate?.getTime()
   ) {
     update.comedDecisionDate = decision.dateDecision;
+  }
+  if (
+    decision.sensDecision &&
+    (overwrite || !current.comedDecisionSens) &&
+    decision.sensDecision !== current.comedDecisionSens
+  ) {
+    update.comedDecisionSens = decision.sensDecision;
   }
   return update;
 }
@@ -184,6 +222,16 @@ export function comedFieldChangesOf(
       }),
     );
   }
+  if (update.comedDecisionSens !== undefined) {
+    changes.push(
+      fieldChangeData(target, {
+        field: "comedDecisionSens",
+        previousValue: current.comedDecisionSens,
+        newValue: update.comedDecisionSens,
+        origin: COMED_FIELD_CHANGE_ORIGIN,
+      }),
+    );
+  }
   return changes;
 }
 
@@ -210,8 +258,8 @@ const NOT_COMED: Prisma.AttachedFileInterpretationWhereInput = {
 };
 
 // Copy the confirmed COMED decisions stored in attached_file_interpretations
-// onto the data model: pièce `dahliaType`, and the case file's ComDalo number
-// and COMED decision date taken from its most recent decision. Every confirmed
+// onto the data model: pièce `dahliaType`, and the case file's ComDalo number,
+// COMED decision date and decision sens taken from its most recent decision. Every confirmed
 // decision of the perimeter is considered, not only those of the current run.
 // Queries only filter on relations: selecting a relation binds one parameter
 // per row, and the perimeter can exceed the Postgres limit (see
@@ -257,7 +305,7 @@ export async function applyComedDecisions(
   const stats: ApplyComedStats = {
     caseFilesWithDecision: decisionsByCaseFile.size,
     caseFilesUpdated: 0,
-    fields: { comDaloNumber: 0, comedDecisionDate: 0 },
+    fields: { comDaloNumber: 0, comedDecisionDate: 0, comedDecisionSens: 0 },
     piecesTyped: 0,
     piecesUntyped: 0,
   };
@@ -302,10 +350,17 @@ export async function applyComedDecisions(
           : {},
         options.filter.caseFile ?? {},
         { attachedFiles: { some: { interpretation: CONFIRMED_COMED } } },
-        // Without overwrite, case files whose two fields are filled have nothing to change.
+        // Without overwrite, case files whose fields are all filled have nothing to change.
         overwrite
           ? {}
-          : { OR: [{ comDaloNumber: null }, { comDaloNumber: "" }, { comedDecisionDate: null }] },
+          : {
+              OR: [
+                { comDaloNumber: null },
+                { comDaloNumber: "" },
+                { comedDecisionDate: null },
+                { comedDecisionSens: null },
+              ],
+            },
       ],
     },
     select: {
@@ -313,6 +368,7 @@ export async function applyComedDecisions(
       caseFileNumber: true,
       comDaloNumber: true,
       comedDecisionDate: true,
+      comedDecisionSens: true,
     },
     orderBy: [{ caseFileNumber: "asc" }, { jurisdictionCode: "asc" }],
   });
@@ -329,12 +385,16 @@ export async function applyComedDecisions(
     stats.caseFilesUpdated++;
     if (update.comDaloNumber !== undefined) stats.fields.comDaloNumber++;
     if (update.comedDecisionDate !== undefined) stats.fields.comedDecisionDate++;
+    if (update.comedDecisionSens !== undefined) stats.fields.comedDecisionSens++;
 
     if (options.verbose || dryRun) {
       const values = [
         update.comDaloNumber !== undefined ? `comDaloNumber=${update.comDaloNumber}` : null,
         update.comedDecisionDate !== undefined
           ? `comedDecisionDate=${formatDateValue(update.comedDecisionDate)}`
+          : null,
+        update.comedDecisionSens !== undefined
+          ? `comedDecisionSens=${update.comedDecisionSens}`
           : null,
       ]
         .filter(Boolean)
@@ -372,7 +432,8 @@ export function logApplyComedStats(stats: ApplyComedStats, dryRun = false): void
   console.log(`  - dossiers avec une décision confirmée : ${stats.caseFilesWithDecision}`);
   console.log(
     `  - dossiers ${verb} : ${stats.caseFilesUpdated} ` +
-      `(n° ComDalo : ${stats.fields.comDaloNumber}, date COMED : ${stats.fields.comedDecisionDate})`,
+      `(n° ComDalo : ${stats.fields.comDaloNumber}, date COMED : ${stats.fields.comedDecisionDate}, ` +
+      `sens COMED : ${stats.fields.comedDecisionSens})`,
   );
   console.log(`  - pièces typées « décision COMED » : ${stats.piecesTyped}`);
   console.log(`  - pièces dont le type « décision COMED » est retiré : ${stats.piecesUntyped}`);

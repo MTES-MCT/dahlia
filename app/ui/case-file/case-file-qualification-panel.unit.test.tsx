@@ -19,6 +19,7 @@ function renderPanel(overrides: Partial<CaseFileQualificationPanelProps> = {}) {
       rightType="DALO"
       comDaloNumber="69-0042"
       comedDecisionDate={new Date("2026-03-12T00:00:00Z")}
+      comedDecisionSens="REJET"
       productionDeadlineType={null}
       productionDeadlineDate={null}
       tags={[{ id: 1, label: "Urgent", color: "pink-tuile" }]}
@@ -74,7 +75,7 @@ describe("CaseFileQualificationPanel", () => {
       expect(link.getAttribute("rel")).toBe("noopener noreferrer");
     });
 
-    it("masque « Voir la requête » sans pièce requête ou sans champ à valider", () => {
+    it("masque « Voir la requête » sans pièce requête, l'affiche sinon même sans champ à valider", () => {
       renderPanel({
         fieldsToReview: ["litigationType"],
         requetePieceDataUrl: null,
@@ -86,7 +87,9 @@ describe("CaseFileQualificationPanel", () => {
         fieldsToReview: [],
         requetePieceDataUrl: "/case_files/TA069/2600001/pieces/enc-req/data",
       });
-      expect(screen.queryByRole("link", { name: "Voir la requête" })).toBeNull();
+      expect(screen.getByRole("link", { name: "Voir la requête" }).getAttribute("href")).toBe(
+        "/case_files/TA069/2600001/pieces/enc-req/data",
+      );
     });
 
     it("garde le libellé « Enregistrer » quand aucun champ n'est à valider", () => {
@@ -109,7 +112,7 @@ describe("CaseFileQualificationPanel", () => {
       expect(screen.queryByText(/Données générées automatiquement/)).toBeNull();
       expect(screen.getByText("Recours injonction", { selector: "b" })).toBeTruthy();
       expect(screen.getByText("ComDalo n° 69-0042")).toBeTruthy();
-      expect(screen.getByText("COMED du 12/03/2026")).toBeTruthy();
+      expect(screen.getByText("COMED du 12/03/2026 · Rejet")).toBeTruthy();
     });
 
     it("n'affiche ni texte d'aide ni bouton « Fermer sans valider » une fois déplié", () => {
@@ -197,6 +200,7 @@ describe("CaseFileQualificationPanel", () => {
           rightType="DALO"
           comDaloNumber={null}
           comedDecisionDate={null}
+          comedDecisionSens={null}
           productionDeadlineType={null}
           productionDeadlineDate={null}
           tags={[]}

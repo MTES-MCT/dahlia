@@ -12,6 +12,7 @@ import {
 } from "@/app/lib/pieces-table";
 import { buildWordAndFilter, combineAnd, facetSearchWords } from "@/app/lib/search-where";
 import { type SortOrder } from "@/app/lib/table-sort";
+import { comedDecisionValuesOf, compareComedDecisions } from "@/data/comed/apply-comed-decisions";
 
 const PIECES_LIST_SELECT = {
   encodedFileId: true,
@@ -141,6 +142,32 @@ export async function fetchRequetePiece(key: CaseFileKey) {
     orderBy: { eventCreationDate: "desc" },
   });
 }
+
+// COMED decision pièces of a case file with their DocumentIA values, oldest
+// first: the last one feeds the qualification block, the others the
+// "Décisions de COMED liées" block.
+export async function fetchComedDecisions(key: CaseFileKey) {
+  const files = await prisma.attachedFile.findMany({
+    where: {
+      jurisdictionCode: key.jurisdictionCode,
+      caseFileNumber: key.caseFileNumber,
+      dahliaType: "DECISION_COMED",
+      ...(await caseFileRelationScopeWhere()),
+    },
+    select: {
+      encodedFileId: true,
+      eventCreationDate: true,
+      interpretation: { select: { metadata: true } },
+    },
+  });
+  return files
+    .map((f) =>
+      comedDecisionValuesOf(f.encodedFileId, f.eventCreationDate, f.interpretation?.metadata),
+    )
+    .toSorted(compareComedDecisions);
+}
+
+export type ComedDecision = Awaited<ReturnType<typeof fetchComedDecisions>>[number];
 
 // Pièces carrying a comment, for the "Commentaires" block of the synthèse tab.
 // Same order as the pièces workspace, so both lists read alike.

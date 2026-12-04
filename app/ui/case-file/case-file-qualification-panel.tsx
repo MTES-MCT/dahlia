@@ -7,14 +7,16 @@ import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { Input } from "@codegouvfr/react-dsfr/Input";
 import { Select } from "@codegouvfr/react-dsfr/Select";
-import type { LitigationType, RightType } from "@prisma/client";
+import type { ComedDecisionSens, LitigationType, RightType } from "@prisma/client";
 import {
+  COMED_DECISION_SENS_OPTIONS,
   LITIGATION_TYPE_OPTIONS,
   PRODUCTION_DEADLINE_TYPE_LABELS,
   RIGHT_TYPE_OPTIONS,
   RIGHT_TYPE_UNDEFINED_VALUE,
   UNDER_INSTRUCTION_STATUS_LABEL,
   litigationTypeLabel,
+  comedDecisionSensLabel,
   rightTypeLabel,
   type ProductionDeadlineType,
 } from "@/app/lib/case-file-enums";
@@ -38,6 +40,7 @@ export type CaseFileQualificationPanelProps = {
   rightType: RightType | null;
   comDaloNumber: string | null;
   comedDecisionDate: Date | null;
+  comedDecisionSens: ComedDecisionSens | null;
   productionDeadlineType: ProductionDeadlineType | null;
   productionDeadlineDate: Date | null;
   tags: CaseFileTagView[];
@@ -49,6 +52,8 @@ export type CaseFileQualificationPanelProps = {
   validatedAtLabel: string;
   // Inline PDF route for the dossier's requête pièce, when present.
   requetePieceDataUrl?: string | null;
+  // Inline PDF route for the dossier's latest COMED decision pièce, when present.
+  latestComedDecisionPieceDataUrl?: string | null;
 };
 
 const REVIEW_MESSAGE = "Qualification automatique à valider";
@@ -102,6 +107,7 @@ function QualificationSummary({
   rightType,
   comDaloNumber,
   comedDecisionDate,
+  comedDecisionSens,
   productionDeadlineType,
   productionDeadlineDate,
   tags,
@@ -111,6 +117,7 @@ function QualificationSummary({
   | "rightType"
   | "comDaloNumber"
   | "comedDecisionDate"
+  | "comedDecisionSens"
   | "productionDeadlineType"
   | "productionDeadlineDate"
   | "tags"
@@ -126,8 +133,14 @@ function QualificationSummary({
   }
   if (right) parts.push({ key: "right", content: right });
   if (comDaloNumber) parts.push({ key: "comdalo", content: `ComDalo n° ${comDaloNumber}` });
-  if (comedDecisionDate) {
-    parts.push({ key: "comed", content: `COMED du ${formatDateFr(comedDecisionDate)}` });
+  const comedSens = comedDecisionSensLabel(comedDecisionSens);
+  if (comedDecisionDate || comedSens) {
+    parts.push({
+      key: "comed",
+      content: [comedDecisionDate && `COMED du ${formatDateFr(comedDecisionDate)}`, comedSens]
+        .filter(Boolean)
+        .join(" · "),
+    });
   }
   if (productionDeadlineType) {
     const deadlineDate = formatDateFr(productionDeadlineDate);
@@ -168,6 +181,7 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
     rightType,
     comDaloNumber,
     comedDecisionDate,
+    comedDecisionSens,
     productionDeadlineType,
     productionDeadlineDate,
     tags,
@@ -176,6 +190,7 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
     validatedAtLabel,
     fieldsToReview = [],
     requetePieceDataUrl = null,
+    latestComedDecisionPieceDataUrl = null,
   } = props;
   const [result, formAction, isPending] = useActionState(
     validateCaseFileQualificationFormAction,
@@ -191,6 +206,8 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
   const comedDecisionDateToReview = fieldsToReview.includes("comedDecisionDate");
   const comDaloNumberReviewId = `${formId}-com-dalo-number-review`;
   const comedDecisionDateReviewId = `${formId}-comed-decision-date-review`;
+  const comedDecisionSensToReview = fieldsToReview.includes("comedDecisionSens");
+  const comedDecisionSensReviewId = `${formId}-comed-decision-sens-review`;
   // Saving also validates the classifier values when at least one field awaits review.
   const submitLabel = fieldsToReview.length > 0 ? "Valider et enregistrer" : "Enregistrer";
   const showValidatedStatus =
@@ -203,6 +220,7 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
     rightType ?? RIGHT_TYPE_UNDEFINED_VALUE,
     comDaloNumber ?? "",
     formatDateInputValue(comedDecisionDate),
+    comedDecisionSens ?? "",
     productionDeadlineType ?? "",
     formatDateInputValue(productionDeadlineDate),
     tags.map((tag) => tag.id).join(","),
@@ -237,6 +255,19 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
         <input type="hidden" name="jurisdictionCode" value={jurisdictionCode} autoComplete="off" />
         <input type="hidden" name="caseFileNumber" value={caseFileNumber} autoComplete="off" />
 
+        <div className="flex gap-2 pb-4">
+          <h3 className="m-0! text-base! leading-6!">Catégorisation du contentieux</h3>
+          {requetePieceDataUrl && (
+            <a
+              href={requetePieceDataUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={fr.cx("fr-link")}
+            >
+              Voir la requête
+            </a>
+          )}
+        </div>
         <div className={fr.cx("fr-grid-row")}>
           <div className={fr.cx("fr-col-12", "fr-col-md-6", "fr-mb-3w")}>
             <Select
@@ -284,7 +315,24 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
             </Select>
             {rightTypeToReview && <ReviewWarning id={rightTypeReviewId} />}
           </div>
+        </div>
 
+        <hr className={fr.cx("fr-hr", "fr-mt-2w")} />
+
+        <div className="flex gap-2 pb-4">
+          <h3 className="m-0! text-base! leading-6!">Qualification COMED</h3>
+          {latestComedDecisionPieceDataUrl && (
+            <a
+              href={latestComedDecisionPieceDataUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={fr.cx("fr-link")}
+            >
+              Voir la dernière décision COMED
+            </a>
+          )}
+        </div>
+        <div className={fr.cx("fr-grid-row")}>
           <div className={fr.cx("fr-col-12", "fr-col-md-6", "fr-mb-3w")}>
             <Input
               label="Numéro ComDalo"
@@ -320,6 +368,31 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
             {comedDecisionDateToReview && <ReviewWarning id={comedDecisionDateReviewId} />}
           </div>
         </div>
+        <div className={fr.cx("fr-grid-row")}>
+          <div className={fr.cx("fr-col-12", "fr-col-md-6", "fr-mb-3w")}>
+            <Select
+              label="Sens de la décision COMED"
+              className={fr.cx("fr-mb-0")}
+              nativeSelectProps={{
+                autoComplete: "off",
+                name: "comedDecisionSens",
+                defaultValue: comedDecisionSens ?? "",
+                className: SELECT_WIDTH_CLASSNAME,
+                "aria-describedby": comedDecisionSensToReview
+                  ? comedDecisionSensReviewId
+                  : undefined,
+              }}
+            >
+              <option value=""></option>
+              {COMED_DECISION_SENS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            {comedDecisionSensToReview && <ReviewWarning id={comedDecisionSensReviewId} />}
+          </div>
+        </div>
 
         <TagPicker
           availableTags={availableTags}
@@ -339,16 +412,6 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
             <Button type="submit" disabled={isPending} iconId="fr-icon-save-line">
               {isPending ? "Enregistrement…" : submitLabel}
             </Button>
-            {fieldsToReview.length > 0 && requetePieceDataUrl && (
-              <a
-                href={requetePieceDataUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={fr.cx("fr-link")}
-              >
-                Voir la requête
-              </a>
-            )}
           </div>
           {isToReview && (
             <p className={fr.cx("fr-hint-text", "fr-mt-1w", "fr-mb-0")}>{SAVE_HINT}</p>

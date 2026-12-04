@@ -8,6 +8,7 @@ import { fetchCaseFileEventsTableData } from "@/app/lib/data/case-file-events";
 import {
   fetchCaseFilePiecesFiltered,
   fetchCommentedPieces,
+  fetchComedDecisions,
   fetchRequetePiece,
 } from "@/app/lib/data/attached-files";
 import { fetchRelatedCaseFiles } from "@/app/lib/data/related-case-files";
@@ -96,24 +97,28 @@ export async function CaseFileTabs({
   };
   const showDebugTab = isDebugTabEnabled(searchParams, isAdmin);
 
-  const [relatedCaseFiles, commentedPieces, requetePiece, pieces, historiqueTable, debugSnapshot] =
-    await Promise.all([
-      tab === "synthese" ? fetchRelatedCaseFiles(caseFileKey) : null,
-      tab === "synthese" ? fetchCommentedPieces(caseFileKey) : null,
-      tab === "synthese" ? fetchRequetePiece(caseFileKey) : null,
-      tab === "pieces"
-        ? fetchCaseFilePiecesFiltered(
-            caseFileKey,
-            PIECES_DEFAULT_SORT_BY,
-            PIECES_DEFAULT_ORDER,
-            null,
-          )
-        : null,
-      tab === "historique" ? fetchCaseFileEventsTableData(caseFileKey, searchParams) : null,
-      tab === "debug" && showDebugTab ? fetchCaseFileDebugSnapshot(caseFileKey) : null,
-    ]);
+  const [
+    relatedCaseFiles,
+    commentedPieces,
+    requetePiece,
+    comedDecisions,
+    pieces,
+    historiqueTable,
+    debugSnapshot,
+  ] = await Promise.all([
+    tab === "synthese" ? fetchRelatedCaseFiles(caseFileKey) : null,
+    tab === "synthese" ? fetchCommentedPieces(caseFileKey) : null,
+    tab === "synthese" ? fetchRequetePiece(caseFileKey) : null,
+    tab === "synthese" ? fetchComedDecisions(caseFileKey) : null,
+    tab === "pieces"
+      ? fetchCaseFilePiecesFiltered(caseFileKey, PIECES_DEFAULT_SORT_BY, PIECES_DEFAULT_ORDER, null)
+      : null,
+    tab === "historique" ? fetchCaseFileEventsTableData(caseFileKey, searchParams) : null,
+    tab === "debug" && showDebugTab ? fetchCaseFileDebugSnapshot(caseFileKey) : null,
+  ]);
 
   const caseFilePath = caseFileHref(caseFileKey);
+  const latestComedDecision = comedDecisions?.at(-1) ?? null;
 
   // Within the "Favoris" / "Autres pièces" groups (split client-side, order
   // kept): event date desc, then name asc.
@@ -162,6 +167,7 @@ export async function CaseFileTabs({
               rightType={caseFile.rightType}
               comDaloNumber={caseFile.comDaloNumber}
               comedDecisionDate={caseFile.comedDecisionDate}
+              comedDecisionSens={caseFile.comedDecisionSens}
               productionDeadlineType={caseFile.productionDeadlineType}
               productionDeadlineDate={caseFile.productionDeadlineDate}
               tags={toCaseFileTagViews(caseFile.caseFileTags)}
@@ -178,6 +184,11 @@ export async function CaseFileTabs({
               requetePieceDataUrl={
                 requetePiece
                   ? `${caseFilePath}/pieces/${encodeURIComponent(requetePiece.encodedFileId)}/data`
+                  : null
+              }
+              latestComedDecisionPieceDataUrl={
+                latestComedDecision
+                  ? `${caseFilePath}/pieces/${encodeURIComponent(latestComedDecision.encodedFileId)}/data`
                   : null
               }
             />
