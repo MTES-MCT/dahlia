@@ -109,8 +109,10 @@ describe("SavedSearches", () => {
     expect(dialog.hasAttribute("open")).toBe(true);
     const radios = within(dialog).getAllByRole("radio") as HTMLInputElement[];
     expect(radios.map((radio) => radio.checked)).toEqual([false, false]);
-    // No danger zone while no saved search is applied.
-    expect(within(dialog).queryByText("Zone de danger")).toBeNull();
+    // Delete stays disabled until a saved search is selected.
+    expect(
+      (within(dialog).getByRole("button", { name: "Supprimer" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
 
     fireEvent.click(within(dialog).getByLabelText(/Dupont terminés/));
     fireEvent.click(within(dialog).getByRole("button", { name: "Appliquer" }));
@@ -178,13 +180,12 @@ describe("SavedSearches", () => {
     );
   });
 
-  it("supprime la recherche depuis la zone de danger, après confirmation", async () => {
+  it("supprime la recherche appliquée depuis la modale, après confirmation", async () => {
     renderSearches("dupont", "termine");
     fireEvent.click(screen.getByRole("button", { name: "Changer de recherche" }));
     const applyDialog = modal("apply-saved-search-modal");
-    expect(within(applyDialog).getByText("Zone de danger")).toBeTruthy();
 
-    fireEvent.click(within(applyDialog).getByRole("button", { name: "Supprimer cette recherche" }));
+    fireEvent.click(within(applyDialog).getByRole("button", { name: "Supprimer" }));
 
     const dialog = modal("delete-saved-search-modal");
     expect(applyDialog.hasAttribute("open")).toBe(false);
@@ -207,14 +208,28 @@ describe("SavedSearches", () => {
 
     fireEvent.click(within(applyDialog).getByLabelText(/Référés/));
 
-    expect(
-      within(applyDialog).getByText("Zone de danger").closest("section")?.textContent,
-    ).toContain("Supprimer la recherche Référés.");
-
-    fireEvent.click(within(applyDialog).getByRole("button", { name: "Supprimer cette recherche" }));
+    fireEvent.click(within(applyDialog).getByRole("button", { name: "Supprimer" }));
     const dialog = modal("delete-saved-search-modal");
     expect(dialog.textContent).toContain("Référés");
     expect(dialog.textContent).not.toContain("Dupont terminés");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Supprimer" }));
+
+    await waitFor(() => expect(deleteSavedSearchFormAction).toHaveBeenCalledTimes(1));
+    const [, formData] = deleteSavedSearchFormAction.mock.calls[0] as unknown as [null, FormData];
+    expect(formData.get("id")).toBe("1");
+  });
+
+  it("supprime une recherche sauvegardée sans qu'aucune ne soit appliquée", async () => {
+    renderSearches("", "en_cours");
+    fireEvent.click(applyButton() as HTMLElement);
+    const applyDialog = modal("apply-saved-search-modal");
+
+    fireEvent.click(within(applyDialog).getByLabelText(/Référés/));
+    fireEvent.click(within(applyDialog).getByRole("button", { name: "Supprimer" }));
+    const dialog = modal("delete-saved-search-modal");
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.textContent).toContain("Référés");
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Supprimer" }));
 
@@ -228,7 +243,7 @@ describe("SavedSearches", () => {
     fireEvent.click(screen.getByRole("button", { name: "Changer de recherche" }));
     fireEvent.click(
       within(modal("apply-saved-search-modal")).getByRole("button", {
-        name: "Supprimer cette recherche",
+        name: "Supprimer",
       }),
     );
     const dialog = modal("delete-saved-search-modal");
