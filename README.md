@@ -60,6 +60,42 @@ Pour désactiver temporairement le hook (debug uniquement) :
 HUSKY=0 git commit -m "…"
 ```
 
+### Configuration de l'environnement de développement
+
+initialisation des variables d'environnement
+
+```sh
+cp .env.example .env
+```
+
+Clé de signature des cookies de session Better Auth (cf. [`app/lib/auth.ts`](app/lib/auth.ts)).
+À renseigner dans le fichier **`.env`** local (pas dans `.env.example`).
+
+```sh
+openssl rand -base64 32
+```
+
+Exemple dans `.env` :
+
+```env
+BETTER_AUTH_SECRET=<valeur affichée par la commande>
+```
+
+Récupérer des variables suivantes à partir du projet dahlia-preprod sur Scalingo :
+
+- TA0<DEPT>_TELERECOURS_DIVISIONS
+- TA0<DEPT>_TELERECOURS_PASSWORD
+- TA0<DEPT>_TELERECOURS_USERNAME
+- TA0<DEPT>_TELERECOURS_JURISDICTION
+- DOCUMENT_IA_URL
+- DOCUMENT_IA_API_KEY
+- PROCONNECT_CLIENT_ID
+- PROCONNECT_CLIENT_SECRET
+- S3_ACCESS_KEY_ID
+- S3_SECRET_ACCESS_KEY
+
+Attention : Ne jamais committer ces valeurs.
+
 ### Exécution en environnement de développement
 
 Lancement de l'application en envronnement de développement
@@ -877,23 +913,23 @@ erDiagram
     }
 
     CaseFileHearing {
-        string jurisdictionCode PK_FK
-        string caseFileNumber PK_FK
-        string hearingId PK_FK
+        string jurisdictionCode PK "FK"
+        string caseFileNumber PK "FK"
+        string hearingId PK "FK"
     }
 
     Tag {
         int id PK
         string label UK
-        string color "accentuation DSFR (fr-badge--<color>)"
+        string color "accentuation DSFR (fr-badge--couleur)"
         DateTime createdAt
         DateTime updatedAt
     }
 
     CaseFileTag {
-        string jurisdictionCode PK_FK
-        string caseFileNumber PK_FK
-        int tagId PK_FK
+        string jurisdictionCode PK "FK"
+        string caseFileNumber PK "FK"
+        int tagId PK "FK"
         DateTime createdAt
     }
 
@@ -910,8 +946,8 @@ erDiagram
     }
 
     Conclusion {
-        string jurisdictionCode PK_FK
-        string hearingId PK_FK
+        string jurisdictionCode PK "FK"
+        string hearingId PK "FK"
         int id PK
         string conclusionSense
         DateTime publicationDate
@@ -952,7 +988,7 @@ erDiagram
     }
 
     CaseFileEvent {
-        string jurisdictionCode PK_FK
+        string jurisdictionCode PK "FK"
         int id PK
         int subEventId
         DateTime eventDate
@@ -976,7 +1012,7 @@ erDiagram
     }
 
     AttachedFile {
-        string jurisdictionCode PK_FK
+        string jurisdictionCode PK "FK"
         string encodedFileId PK
         string originalFileName
         string fileName
@@ -1016,14 +1052,14 @@ erDiagram
     }
 
     RelatedCaseFile {
-        string jurisdictionCode PK_FK
-        string caseFileNumber PK_FK
-        string relatedCaseFileNumber PK_FK
+        string jurisdictionCode PK "FK"
+        string caseFileNumber PK "FK"
+        string relatedCaseFileNumber PK "FK"
     }
 
     LastDecisionReading {
-        string jurisdictionCode PK_FK
-        string caseFileNumber PK_FK
+        string jurisdictionCode PK "FK"
+        string caseFileNumber PK "FK"
         DateTime readingDate
         DateTime notificationDate "nullable"
         string nature "nullable"
@@ -1045,8 +1081,8 @@ erDiagram
     }
 
     UserJurisdictionScope {
-        string userId PK,FK
-        int jurisdictionId PK,FK
+        string userId PK "FK"
+        int jurisdictionId PK "FK"
         DateTime createdAt
     }
 
