@@ -1,6 +1,6 @@
 ---
 name: scout
-description: Recherche et lecture en lecture seule, sur un modèle économique. Utiliser pour localiser du code, faire des inventaires (pages sans metadata, requêtes Prisma non cloisonnées, Server Actions sans garde, attributs style=, commentaires non anglais), lire une section du README ou un changelog de dépendance, et collecter le diff pour /harness-sync. Renvoie un résumé, jamais de fichiers bruts.
+description: Recherche et lecture en lecture seule, sur un modèle économique. Utiliser pour localiser du code, faire des inventaires (pages sans metadata, requêtes Prisma non cloisonnées, Server Actions sans garde, attributs style=, commentaires non anglais), lire une fiche sous `docs/` ou un changelog de dépendance, et collecter le diff pour /harness-sync. Renvoie un résumé, jamais de fichiers bruts.
 model: composer-2
 readonly: true
 ---
