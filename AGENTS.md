@@ -64,7 +64,7 @@ applique aussitôt et échoue avant qu'on puisse corriger le SQL.
 
 ### Import de données
 
-`pnpm scrape:telerecours` (`data/cli/scrape-telerecours.ts`) : scrape l'API Télérecours et **upsert** en base. Nécessite `<JURIDICTION>_TELERECOURS_USERNAME/PASSWORD` dans `.env`. Args : `--jurisdiction TA069 --page 0 --size 30 --all --legalEntityDivisionIds 2488`. Documentation complète des options et du déroulé (phases A/B/C) dans le README, section « Import des données (scraping Télérecours) ».
+`pnpm scrape:telerecours` : scrape l'API Télérecours et **upsert** en base. Options, `.env`, phases A.0→E et exemples : [`docs/cli/scrape-telerecours.md`](docs/cli/scrape-telerecours.md). Index CLI : [`docs/cli/README.md`](docs/cli/README.md). Identifiants : `<JURIDICTION>_TELERECOURS_USERNAME/PASSWORD` dans `.env`.
 
 **`--jurisdiction` des scripts CLI de `data/`** : désigne toujours une **juridiction Dahlia** (`Jurisdiction.shortName` : `TA069`, `TA069bis`…), jamais un code tribunal. Elle détermine trois choses :
 
@@ -87,15 +87,16 @@ Ne jamais comparer `jurisdictionCode` à la valeur de `--jurisdiction` : TA069bi
 - **`app/lib/data/*.ts`** : couche d'accès lecture (requêtes Prisma) appelée depuis les Server Components. Pas d'appels Prisma directs dans `page.tsx` ni dans `app/ui/`.
 - **`app/ui/`** : composants React réutilisables (Server Components par défaut), organisés par domaine (`table/`, `form/`, `admin/`, …). Pas de requêtes Prisma ici ; recevoir les données en props depuis la page.
 - **`data/`** (racine) : pipeline d'import / scraping Télérecours (CLI, client API, persistence). **Hors** App Router ; scripts standalone qui peuvent instancier leur propre `PrismaClient`. La webapp peut en réimporter des briques (`enrichCaseFile`, client Télérecours, `describeError`) depuis une Server Action ou un `route.ts`.
+- **`docs/`** : documentation détaillée (index [`docs/README.md`](docs/README.md) ; fiches CLI dans `docs/cli/` ; modèle dans `docs/data-model/`). Le [`README.md`](README.md) racine reste une porte d'entrée courte.
 - **`proxy.ts`** (racine, Next 16) : équivalent du middleware — redirection auth globale. Ne pas y mettre de logique métier de dossier.
 
 ### Données, UI et styles
 
 - **Schéma Prisma multi-fichiers** : `prisma/schema/*.prisma` (un fichier par domaine, agrégés automatiquement). `schema.prisma` ne contient que datasource + generator ; l'URL de connexion vit dans `prisma.config.ts` (`DATABASE_URL`), **pas** dans le schéma (changement Prisma 7).
 - **Tables en snake_case** via `@@map` (ex. `case_files`), modèles/champs en camelCase côté code.
-- **Ids Télérecours par juridiction (tribunal administratif)** : numéros de dossier, acteurs, événements, pièces, audiences, conclusions et chambres ne sont uniques que par tribunal. Ces tables ont une clé composite `(jurisdictionCode, <id>)` et leurs FK incluent `jurisdictionCode` (ex. `where: { jurisdictionCode_caseFileNumber: … }`). Côté app, un dossier s'identifie par `CaseFileKey` / `caseFileHref()` (`app/lib/case-file-key.ts`), jamais par `caseFileNumber` seul. Détails dans le README, section « Identifiants Télérecours et `jurisdictionCode` ».
+- **Ids Télérecours par juridiction (tribunal administratif)** : numéros de dossier, acteurs, événements, pièces, audiences, conclusions et chambres ne sont uniques que par tribunal. Ces tables ont une clé composite `(jurisdictionCode, <id>)` et leurs FK incluent `jurisdictionCode` (ex. `where: { jurisdictionCode_caseFileNumber: … }`). Côté app, un dossier s'identifie par `CaseFileKey` / `caseFileHref()` (`app/lib/case-file-key.ts`), jamais par `caseFileNumber` seul. Détails : [`docs/data-model/README.md`](docs/data-model/README.md).
 - **Client Prisma** : importer depuis `@/app/lib/prisma` (singleton sur `globalThis` pour survivre au HMR). Ne jamais instancier `new PrismaClient()` ailleurs (sauf scripts standalone dans `data/`).
-- **Périmètre de droit** : toute requête sur `CaseFile`, `AttachedFile` ou `CaseFileEvent` doit être cloisonnée via `app/lib/case-file-scope.ts` (`caseFileScopeWhere()` / `caseFileRelationScopeWhere()`), et toute Server Action qui écrit sur un dossier doit d'abord appeler `canAccessCaseFile()`. Un dossier hors périmètre se comporte comme un dossier inexistant (404). Règle détaillée dans le README, section « Périmètre de droit ».
+- **Périmètre de droit** : toute requête sur `CaseFile`, `AttachedFile` ou `CaseFileEvent` doit être cloisonnée via `app/lib/case-file-scope.ts` (`caseFileScopeWhere()` / `caseFileRelationScopeWhere()`), et toute Server Action qui écrit sur un dossier doit d'abord appeler `canAccessCaseFile()`. Un dossier hors périmètre se comporte comme un dossier inexistant (404). Règle détaillée : [`docs/webapp/case-file-scope.md`](docs/webapp/case-file-scope.md).
 - **Composants client** : `'use client'` uniquement quand nécessaire (hooks navigateur, état local interactif — ex. `useRouter` / `useSearchParams`). Le tri/pagination passent par les query params de l'URL.
 - **DSFR** : utiliser les composants `@codegouvfr/react-dsfr/*` et `fr.cx(...)` pour les classes. Bootstrap DSFR dans `src/dsfr-bootstrap/` et `app/layout.tsx`.
 - **Tailwind** : utiliser Tailwind v4 en complément du DSFR lorsque le DSFR ne propose pas la classe voulue ou pour personnaliser. Combiner avec `fr.cx(...)` et `clsx(...)` si besoin.
@@ -128,7 +129,7 @@ Toute UI suit le skill `rgaa-dsfr` (`.agents/skills/rgaa-dsfr/SKILL.md`) : compo
 
 ## Modèle métier
 
-`CaseFile` (dossier, PK = `(jurisdictionCode, caseFileNumber)`) relie `Actor` (mainClaimant/mainDefender), `Urgency` (optionnelle), `Status` (lastStatus), `LegalEntityDivision`, `Hearing` → `Conclusion`. Il porte aussi des `Tag` (étiquettes applicatives, M2M via `case_file_tags`), administrés dans `/admin/tags` et jamais touchés par le scraper. Schéma complet (diagramme mermaid) dans `README.md`, à mettre à jour manuellement lors d'un changement de schéma.
+`CaseFile` (dossier, PK = `(jurisdictionCode, caseFileNumber)`) relie `Actor` (mainClaimant/mainDefender), `Urgency` (optionnelle), `Status` (lastStatus), `LegalEntityDivision`, `Hearing` → `Conclusion`. Il porte aussi des `Tag` (étiquettes applicatives, M2M via `case_file_tags`), administrés dans `/admin/tags` et jamais touchés par le scraper. Schéma complet (diagramme mermaid) dans [`docs/data-model/schema.md`](docs/data-model/schema.md), à mettre à jour manuellement lors d'un changement de schéma.
 
 ## Debugging
 
@@ -142,7 +143,7 @@ Tous les commentaires dans les fichiers de la base de code doivent être rédig�
 ## Harnais IA (Claude Code et Cursor)
 
 Configuration dans `.agents/` (`.claude` est un lien vers ce dossier) : `settings.json` (permissions, hooks), `hooks/`, `skills/`, `agents/`.
-Le même harnais sert à **Cursor** : `.cursor/hooks.json` branche les mêmes scripts, `.cursorignore` masque les secrets et les données, et `.cursor/agents/` contient les variantes Cursor des sous-agents. Les skills sont lus directement dans `.agents/skills/`. Résumé complet dans le README, section « Harnais IA ».
+Le même harnais sert à **Cursor** : `.cursor/hooks.json` branche les mêmes scripts, `.cursorignore` masque les secrets et les données, et `.cursor/agents/` contient les variantes Cursor des sous-agents. Les skills sont lus directement dans `.agents/skills/`. Résumé complet : [`docs/guides/ai-harness.md`](docs/guides/ai-harness.md). Index documentation : [`docs/README.md`](docs/README.md).
 
 ### Git : périmètre humain
 
@@ -173,7 +174,7 @@ Ces contrôles tournent déjà : inutile de les relancer à la main.
 
 Le modèle principal conçoit et décide. On délègue ce qui consiste à **chercher, lister, exécuter ou résumer** :
 
-- `scout` (haiku, lecture seule) : localiser du code, faire des inventaires (pages sans `metadata`, requêtes non cloisonnées, actions sans garde, `style=`), lire une section du README ou un changelog, collecter le diff pour `/harness-sync`.
+- `scout` (haiku, lecture seule) : localiser du code, faire des inventaires (pages sans `metadata`, requêtes non cloisonnées, actions sans garde, `style=`), lire une fiche sous `docs/` ou un changelog, collecter le diff pour `/harness-sync`.
 - `runner` (haiku) : lancer les suites `test` / `lint` / `tsc` complètes et ne renvoyer que les échecs.
 - `general-purpose` avec `model: sonnet` : tests calqués sur un test voisin, diagramme mermaid, description de PR, revue a11y d'un diff (rapport seul).
 - **Jamais délégués** : sécurité et périmètre de droit, authentification, migrations, données personnelles, debugging, architecture.

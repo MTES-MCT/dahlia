@@ -15,7 +15,7 @@ description: Revue du harnais IA (AGENTS.md, skills, hooks, permissions, sous-ag
    - `AGENTS.md` : commandes, chemins, stack, règles.
    - `.agents/skills/*` et `.agents/agents/*`.
    - `.agents/settings.json` (allow / ask / deny) et `.agents/hooks/*`.
-   - Diagramme mermaid du `README.md` si le schéma Prisma a changé.
+   - Diagramme mermaid de `docs/data-model/schema.md` si le schéma Prisma a changé.
 4. **Retours de session** : relever les corrections répétées de l'utilisateur. Une **règle d'équipe** va dans AGENTS.md. Une **préférence personnelle** va dans la mémoire Claude. Une **règle vérifiable par une machine** devient une règle ESLint ou un hook plutôt qu'une phrase.
 5. **Proposition** : liste numérotée de diffs courts, chacun avec 1 ligne de justification. Rester frugal : supprimer une règle obsolète vaut mieux qu'en ajouter une.
 6. **Après validation** : appliquer les diffs, puis écrire `git rev-parse HEAD > .agents/HARNESS_SYNC`.

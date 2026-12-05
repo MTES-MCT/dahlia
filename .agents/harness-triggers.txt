@@ -1,12 +1,13 @@
 # Learning loop: "code path regex => harness element to review".
 # Read by .agents/hooks/stop-check.sh. Lines starting with # are ignored.
-^prisma/schema/.*\.prisma$ => AGENTS.md « Modèle métier » + diagramme mermaid du README (+ section colonnes générées si `actors` change)
+^prisma/schema/.*\.prisma$ => AGENTS.md « Modèle métier » + docs/data-model/schema.md (+ docs/data-model/README.md si `jurisdictionCode` ; colonnes générées si `actors` change)
 ^prisma/migrations/ => AGENTS.md « Migrations et colonnes générées » + .agents/hooks/check-migrations.sh
 ^package\.json$ => AGENTS.md « Stack » / « Commandes » + permissions de .agents/settings.json + pertinence des skills nextjs / vitest
 ^app/lib/(case-file-scope|auth|admin-actions|form-actions)\.ts$ => AGENTS.md « Périmètre de droit » / « Sécurité et données personnelles »
 ^proxy\.ts$ => AGENTS.md « Organisation des dossiers » (proxy) / « Sécurité »
 ^app/.*/route\.ts$ => AGENTS.md « Sécurité » (garde d'accès des Route Handlers)
-^data/cli/ => AGENTS.md « Import de données » + scripts package.json
+^data/cli/ => AGENTS.md « Import de données » + docs/cli/ (+ data/cli/README.md) + scripts package.json
+^docs/(cli|webapp|data-model|guides|operations|adr)/ => docs/README.md (index) ; croiser AGENTS.md si règle impérative
 ^(eslint\.config\.mjs|vitest.*\.config\.mts|tsconfig\.json|\.husky/) => hooks .agents/hooks/* (post-edit, stop-check)
 ^app/ui/ => skill rgaa-dsfr (nouveau motif d'accessibilité à documenter ?)
 ^app/.*/page\.tsx$ => skill rgaa-dsfr + app/page-titles.unit.test.tsx
