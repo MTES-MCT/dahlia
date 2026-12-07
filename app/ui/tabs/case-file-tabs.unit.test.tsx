@@ -197,7 +197,7 @@ describe("CaseFileTabs", () => {
     expect(fetchRequetePiece).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("heading", { name: "Informations du dossier" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Qualification du dossier" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Commentaires" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Préparation de la défense" })).toBeTruthy();
     expect(fetchCaseFilePiecesFiltered).not.toHaveBeenCalled();
     expect(fetchCaseFileEventsTableData).not.toHaveBeenCalled();
     expect(fetchCaseFileDebugSnapshot).not.toHaveBeenCalled();

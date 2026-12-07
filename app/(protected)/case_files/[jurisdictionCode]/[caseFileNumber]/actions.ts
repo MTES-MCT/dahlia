@@ -140,12 +140,41 @@ function parseTagIds(formData: FormData): number[] | "invalid" {
 
 type ClassificationFieldsData = Pick<
   Prisma.CaseFileUpdateInput,
-  | "litigationType"
-  | "rightType"
-  | "productionDeadlineType"
-  | "productionDeadlineDate"
-  | "caseFileTags"
+  "litigationType" | "rightType" | "productionDeadlineType" | "productionDeadlineDate"
 >;
+
+// Tags of the "Préparation de la défense" block. Only written when the picker
+// was rendered, so a form without it never wipes the tag set.
+async function parseTagFields(
+  formData: FormData,
+): Promise<
+  | { ok: true; data: Pick<Prisma.CaseFileUpdateInput, "caseFileTags"> }
+  | { ok: false; error: string }
+> {
+  if (formData.get(HAS_TAGS_FIELD_NAME) !== "true") {
+    return { ok: true, data: {} };
+  }
+
+  const tagIds = parseTagIds(formData);
+  if (tagIds === "invalid") {
+    return { ok: false, error: "Tag invalide." };
+  }
+
+  // The ids travel in hidden inputs, so they are forgeable: check they all
+  // exist rather than surfacing a raw foreign-key error.
+  if (tagIds.length > 0) {
+    const existingCount = await prisma.tag.count({ where: { id: { in: tagIds } } });
+    if (existingCount !== tagIds.length) {
+      return { ok: false, error: "Tag introuvable." };
+    }
+  }
+
+  // Full replacement of the tag set, in a single transaction.
+  return {
+    ok: true,
+    data: { caseFileTags: { deleteMany: {}, create: tagIds.map((tagId) => ({ tagId })) } },
+  };
+}
 
 type ParsedForm<T> = { ok: true; key: CaseFileKey; data: T } | { ok: false; error: string };
 
@@ -169,7 +198,7 @@ async function parseAccessibleCaseFileKey(
   return { ok: true, key };
 }
 
-// User-managed classification fields (type de contentieux, type de droit, tags,
+// User-managed classification fields (type de contentieux, type de droit,
 // échéance à produire). Optional field groups are only written when rendered.
 async function parseClassificationFields(
   formData: FormData,
@@ -184,26 +213,6 @@ async function parseClassificationFields(
   const right = parseEnumValue(RightType, String(formData.get("rightType") ?? "").trim());
   if (right.invalid) {
     return { ok: false, error: "Type de droit invalide." };
-  }
-
-  const hasTagsField = formData.get(HAS_TAGS_FIELD_NAME) === "true";
-  let tagIds: number[] = [];
-
-  if (hasTagsField) {
-    const parsedTagIds = parseTagIds(formData);
-    if (parsedTagIds === "invalid") {
-      return { ok: false, error: "Tag invalide." };
-    }
-    tagIds = parsedTagIds;
-
-    // The ids travel in hidden inputs, so they are forgeable: check they all
-    // exist rather than surfacing a raw foreign-key error.
-    if (tagIds.length > 0) {
-      const existingCount = await prisma.tag.count({ where: { id: { in: tagIds } } });
-      if (existingCount !== tagIds.length) {
-        return { ok: false, error: "Tag introuvable." };
-      }
-    }
   }
 
   const hasProductionDeadlineFields = formData.get("hasProductionDeadlineFields") === "true";
@@ -239,10 +248,6 @@ async function parseClassificationFields(
       litigationType: litigation.value,
       rightType: right.value,
       ...(hasProductionDeadlineFields ? { productionDeadlineType, productionDeadlineDate } : {}),
-      // Full replacement of the tag set, in a single transaction.
-      ...(hasTagsField
-        ? { caseFileTags: { deleteMany: {}, create: tagIds.map((tagId) => ({ tagId })) } }
-        : {}),
     },
   };
 }
@@ -355,22 +360,24 @@ export async function validateCaseFileQualificationFormAction(
   });
 }
 
-async function parseCommentField(
+async function parseDefensePreparationFields(
   formData: FormData,
 ): Promise<{ ok: true; data: Prisma.CaseFileUpdateInput } | { ok: false; error: string }> {
   const comment = String(formData.get("comment") ?? "").trim();
   if (comment.length > CASE_FILE_COMMENT_MAX_LENGTH) {
     return { ok: false, error: "Commentaire trop long." };
   }
-  return { ok: true, data: { comment: comment || null } };
+  const tags = await parseTagFields(formData);
+  if (!tags.ok) return tags;
+  return { ok: true, data: { comment: comment || null, ...tags.data } };
 }
 
-// Save the general comment of the "Commentaires" block.
-export async function updateCaseFileCommentFormAction(
+// Save the "Préparation de la défense" block: tags and general comment.
+export async function updateCaseFileDefensePreparationFormAction(
   _prevState: UpdateCaseFileDetailsResult | null,
   formData: FormData,
 ): Promise<UpdateCaseFileDetailsResult> {
-  const parsed = await parseCaseFileForm(formData, parseCommentField);
+  const parsed = await parseCaseFileForm(formData, parseDefensePreparationFields);
   if (!parsed.ok) return { ok: false, error: parsed.error };
   return saveCaseFile(parsed.key, parsed.data);
 }

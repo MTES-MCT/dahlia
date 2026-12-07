@@ -171,7 +171,6 @@ export async function CaseFileTabs({
               productionDeadlineType={caseFile.productionDeadlineType}
               productionDeadlineDate={caseFile.productionDeadlineDate}
               tags={toCaseFileTagViews(caseFile.caseFileTags)}
-              availableTags={availableTags}
               reviewState={getQualificationReviewState(
                 caseFile.qualificationValidatedAt,
                 getLastClassifierChangeAt(caseFile.fieldChanges),
@@ -193,6 +192,8 @@ export async function CaseFileTabs({
               }
             />
             <CaseFileCommentsPanel
+              availableTags={availableTags}
+              tags={toCaseFileTagViews(caseFile.caseFileTags)}
               jurisdictionCode={caseFile.jurisdictionCode}
               caseFileNumber={caseFile.caseFileNumber}
               comment={caseFile.comment}

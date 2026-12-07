@@ -1,4 +1,5 @@
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { TagPicker } from "@/app/ui/form/tag-picker";
 
@@ -8,10 +9,16 @@ const AVAILABLE_TAGS = [
   { id: 3, label: "Étranger", color: "blue-cumulus" },
 ];
 
-function renderPicker(defaultSelectedIds: number[] = []) {
-  return render(
-    <TagPicker availableTags={AVAILABLE_TAGS} defaultSelectedIds={defaultSelectedIds} />,
+// The picker is controlled: hold its selection like the comments panel does.
+function StatefulPicker({ defaultSelectedIds }: { defaultSelectedIds: number[] }) {
+  const [selectedIds, setSelectedIds] = useState(defaultSelectedIds);
+  return (
+    <TagPicker availableTags={AVAILABLE_TAGS} selectedIds={selectedIds} onChange={setSelectedIds} label="Mots-clés" />
   );
+}
+
+function renderPicker(defaultSelectedIds: number[] = []) {
+  return render(<StatefulPicker defaultSelectedIds={defaultSelectedIds} />);
 }
 
 function getCombobox() {

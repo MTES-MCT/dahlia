@@ -23,7 +23,6 @@ function renderPanel(overrides: Partial<CaseFileQualificationPanelProps> = {}) {
       productionDeadlineType={null}
       productionDeadlineDate={null}
       tags={[{ id: 1, label: "Urgent", color: "pink-tuile" }]}
-      availableTags={[{ id: 1, label: "Urgent", color: "pink-tuile" }]}
       reviewState="toReview"
       validatedAtLabel=""
       {...overrides}
@@ -204,7 +203,6 @@ describe("CaseFileQualificationPanel", () => {
           productionDeadlineType={null}
           productionDeadlineDate={null}
           tags={[]}
-          availableTags={[]}
           reviewState="toReview"
           validatedAtLabel=""
           {...overrides}

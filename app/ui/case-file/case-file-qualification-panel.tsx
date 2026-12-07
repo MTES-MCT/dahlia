@@ -29,7 +29,6 @@ import { type CaseFileTagView } from "@/app/lib/case-file-tags";
 import { CaseFileTagList } from "@/app/ui/case-file/case-file-identity";
 import { CollapsiblePanel } from "@/app/ui/panel/collapsible-panel";
 import { ProductionDeadlineFields } from "@/app/ui/form/production-deadline-fields";
-import { TagPicker } from "@/app/ui/form/tag-picker";
 import { validateCaseFileQualificationFormAction } from "@/app/(protected)/case_files/[jurisdictionCode]/[caseFileNumber]/actions";
 
 export type CaseFileQualificationPanelProps = {
@@ -44,7 +43,6 @@ export type CaseFileQualificationPanelProps = {
   productionDeadlineType: ProductionDeadlineType | null;
   productionDeadlineDate: Date | null;
   tags: CaseFileTagView[];
-  availableTags: CaseFileTagView[];
   reviewState: QualificationReviewState;
   // Fields whose automated value awaits review (shown with a warning notice).
   fieldsToReview?: ClassifierQualificationField[];
@@ -184,8 +182,6 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
     comedDecisionSens,
     productionDeadlineType,
     productionDeadlineDate,
-    tags,
-    availableTags,
     reviewState,
     validatedAtLabel,
     fieldsToReview = [],
@@ -223,7 +219,6 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
     comedDecisionSens ?? "",
     productionDeadlineType ?? "",
     formatDateInputValue(productionDeadlineDate),
-    tags.map((tag) => tag.id).join(","),
   ].join("\0");
 
   const banner =
@@ -394,17 +389,17 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
           </div>
         </div>
 
-        <TagPicker
-          availableTags={availableTags}
-          defaultSelectedIds={tags.map((tag) => tag.id)}
-          className={clsx(fr.cx("fr-mb-3w"), "max-w-120")}
-        />
-
         {statusLabel === UNDER_INSTRUCTION_STATUS_LABEL && (
-          <ProductionDeadlineFields
-            productionDeadlineType={productionDeadlineType}
-            productionDeadlineDate={productionDeadlineDate}
-          />
+          <>
+            <hr className={fr.cx("fr-hr", "fr-mt-2w")} />
+            <div className="pb-4">
+              <h3 className="m-0! text-base! leading-6!">Prochaines échéances</h3>
+            </div>
+            <ProductionDeadlineFields
+              productionDeadlineType={productionDeadlineType}
+              productionDeadlineDate={productionDeadlineDate}
+            />
+          </>
         )}
 
         <div className={fr.cx("fr-mt-2w")}>
