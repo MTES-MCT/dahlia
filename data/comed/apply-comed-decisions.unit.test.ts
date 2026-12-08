@@ -68,7 +68,7 @@ describe("parseComedDecisionSens", () => {
     expect(parseComedDecisionSens("prioritaire_urgent")).toBe("PRIORITAIRE_URGENT");
     expect(parseComedDecisionSens(" Rejet ")).toBe("REJET");
     expect(parseComedDecisionSens("irrecevable")).toBe("IRRECEVABLE");
-    expect(parseComedDecisionSens("reorientation")).toBe("REORIENTATION_HEBERGEMENT");
+    expect(parseComedDecisionSens("reorientation")).toBe("REORIENTATION");
     expect(parseComedDecisionSens("sans_objet")).toBe("SANS_OBJET");
     expect(parseComedDecisionSens("favorable")).toBeNull();
     expect(parseComedDecisionSens("")).toBeNull();

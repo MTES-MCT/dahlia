@@ -476,7 +476,6 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
 
         {statusLabel === UNDER_INSTRUCTION_STATUS_LABEL && (
           <>
-            <hr className={fr.cx("fr-hr", "fr-mt-2w")} />
             <div className="pb-4">
               <h3 className="m-0! text-base! leading-6!">Prochaines échéances</h3>
             </div>
