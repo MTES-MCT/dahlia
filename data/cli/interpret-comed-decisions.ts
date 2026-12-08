@@ -2,7 +2,7 @@ import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { createDocumentIaClient, documentIaConfigFromEnv } from "../document-ia/client";
-import { logApplyComedStats } from "../comed/apply-comed-decisions";
+import { applyComedDecisions, logApplyComedStats } from "../comed/apply-comed-decisions";
 import { jurisdictionInstanceWhere, telerecoursCredentials } from "../jurisdiction-instance";
 import {
   comedCaseFileScope,
@@ -25,11 +25,33 @@ async function main(): Promise<number> {
     return 0;
   }
 
-  // Fail fast on a missing configuration, before loading anything.
-  const documentIa = createDocumentIaClient(documentIaConfigFromEnv());
-
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
   const prisma = new PrismaClient({ adapter });
+  const dryRun = args.dryRun ?? false;
+  const filter = {
+    caseFile: {
+      ...comedCaseFileScope(args.enrich, EXCLUDED_ENRICHMENT_STATUS_LABELS),
+      ...(args.jurisdiction ? jurisdictionInstanceWhere(args.jurisdiction) : {}),
+    },
+  };
+
+  if (args.applyOnly) {
+    try {
+      const applied = await applyComedDecisions(prisma, {
+        filter,
+        dryRun,
+        overwrite: args.forceDocumentIa,
+        verbose: true,
+      });
+      logApplyComedStats(applied, dryRun);
+      return 0;
+    } finally {
+      await prisma.$disconnect();
+    }
+  }
+
+  // Fail fast on a missing configuration, before calling DocumentIA.
+  const documentIa = createDocumentIaClient(documentIaConfigFromEnv());
 
   const clients = new Map<string, TelerecoursClient>();
   const getTelerecoursClient = (shortName: string): TelerecoursClient => {
@@ -42,14 +64,8 @@ async function main(): Promise<number> {
   };
 
   try {
-    const dryRun = args.dryRun ?? false;
     const stats = await interpretComedDecisions(prisma, {
-      filter: {
-        caseFile: {
-          ...comedCaseFileScope(args.enrich, EXCLUDED_ENRICHMENT_STATUS_LABELS),
-          ...(args.jurisdiction ? jurisdictionInstanceWhere(args.jurisdiction) : {}),
-        },
-      },
+      filter,
       force: args.forceDocumentIa,
       documentIa,
       getTelerecoursClient,
