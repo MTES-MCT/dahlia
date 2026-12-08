@@ -296,4 +296,62 @@ describe("CaseFileQualificationPanel", () => {
       .map((control) => control.getAttribute("name") ?? control.outerHTML);
     expect(missing).toEqual([]);
   });
+
+  describe("décisions de COMED liées", () => {
+    it("affiche un état vide sans décision antérieure", () => {
+      renderPanel();
+      expect(screen.getByRole("button", { name: /Décisions de COMED liées\s*0/ })).toBeTruthy();
+      expect(screen.getByText("Aucune décision de COMED liée.")).toBeTruthy();
+      expect(screen.queryByRole("table")).toBeNull();
+    });
+
+    it("accorde le titre au singulier pour une seule décision", () => {
+      renderPanel({
+        previousComedDecisions: [
+          {
+            encodedFileId: "A1",
+            dateDecision: new Date("2024-03-14T00:00:00Z"),
+            numeroRecours: "69-2024-00377",
+            sensDecision: "REJET",
+            dataUrl: "/case_files/TA069/2600001/pieces/A1/data",
+          },
+        ],
+      });
+      expect(screen.getByRole("button", { name: /Décision de COMED liée\s*1/ })).toBeTruthy();
+      expect(screen.getAllByRole("row")).toHaveLength(2);
+    });
+
+    it("liste les décisions antérieures avec un lien vers chaque pièce", () => {
+      renderPanel({
+        previousComedDecisions: [
+          {
+            encodedFileId: "A1",
+            dateDecision: new Date("2024-03-14T00:00:00Z"),
+            numeroRecours: "69-2024-00377",
+            sensDecision: "REJET",
+            dataUrl: "/case_files/TA069/2600001/pieces/A1/data",
+          },
+          {
+            encodedFileId: "A2",
+            dateDecision: null,
+            numeroRecours: null,
+            sensDecision: null,
+            dataUrl: "/case_files/TA069/2600001/pieces/A2/data",
+          },
+        ],
+      });
+
+      expect(screen.getByRole("button", { name: /Décisions de COMED liées\s*2/ })).toBeTruthy();
+      const rows = screen.getAllByRole("row").slice(1);
+      expect(rows.map((row) => row.textContent)).toEqual([
+        "14/03/202469-2024-00377RejetVoir la décision COMED du 14/03/2024",
+        "Non renseignéNon renseignéNon renseignéVoir la décision COMED non datée",
+      ]);
+      const links = screen.getAllByRole("link", { name: /^Voir la décision COMED/ });
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        "/case_files/TA069/2600001/pieces/A1/data",
+        "/case_files/TA069/2600001/pieces/A2/data",
+      ]);
+    });
+  });
 });

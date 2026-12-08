@@ -3,6 +3,7 @@
 import { Fragment, useActionState, useId } from "react";
 import clsx from "clsx";
 import { fr } from "@codegouvfr/react-dsfr";
+import { Accordion } from "@codegouvfr/react-dsfr/Accordion";
 import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Button } from "@codegouvfr/react-dsfr/Button";
 import { Input } from "@codegouvfr/react-dsfr/Input";
@@ -52,7 +53,91 @@ export type CaseFileQualificationPanelProps = {
   requetePieceDataUrl?: string | null;
   // Inline PDF route for the dossier's latest COMED decision pièce, when present.
   latestComedDecisionPieceDataUrl?: string | null;
+  // Earlier COMED decisions of the dossier, most recent first (latest excluded).
+  previousComedDecisions?: ComedDecisionHistoryItem[];
 };
+
+export type ComedDecisionHistoryItem = {
+  encodedFileId: string;
+  dateDecision: Date | null;
+  numeroRecours: string | null;
+  sensDecision: ComedDecisionSens | null;
+  dataUrl: string;
+};
+
+const NOT_PROVIDED = "Non renseigné";
+
+// "Décisions de COMED liées" accordion under the COMED qualification fields.
+// Always shown, with an empty state, so every dossier's COMED block looks alike.
+function ComedDecisionHistory({ decisions }: { decisions: ComedDecisionHistoryItem[] }) {
+  const title = decisions.length === 1 ? "Décision de COMED liée" : "Décisions de COMED liées";
+  return (
+    <Accordion
+      titleAs="h4"
+      className={fr.cx("fr-mb-3w")}
+      label={
+        <span className={clsx("inline-flex", "items-center", "gap-2")}>
+          {title}
+          <span
+            className={fr.cx("fr-badge", "fr-badge--sm", "fr-badge--info", "fr-badge--no-icon")}
+          >
+            {decisions.length}
+          </span>
+        </span>
+      }
+    >
+      {decisions.length === 0 ? (
+        <p className={fr.cx("fr-mb-0")}>Aucune décision de COMED liée.</p>
+      ) : (
+        <div className={fr.cx("fr-table", "fr-table--no-caption", "fr-mb-0")}>
+          <table>
+            <caption>{title}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Date de la décision</th>
+                <th scope="col">Numéro ComDalo</th>
+                <th scope="col">Sens de la décision</th>
+                <th scope="col">
+                  <span className={fr.cx("fr-sr-only")}>Lien</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {decisions.map((decision) => {
+                const date = formatDateFr(decision.dateDecision);
+                // Makes each link name unique out of context (RGAA 6.1).
+                const linkSuffix = date
+                  ? ` du ${date}`
+                  : decision.numeroRecours
+                    ? ` n° ${decision.numeroRecours}`
+                    : " non datée";
+                return (
+                  <tr key={decision.encodedFileId}>
+                    <td>{date || NOT_PROVIDED}</td>
+                    <td>{decision.numeroRecours ?? NOT_PROVIDED}</td>
+                    <td>{comedDecisionSensLabel(decision.sensDecision) ?? NOT_PROVIDED}</td>
+                    <td>
+                      <a
+                        href={decision.dataUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={fr.cx("fr-link", "fr-link--sm")}
+                        title={`Voir la décision COMED${linkSuffix} - nouvelle fenêtre`}
+                      >
+                        Voir la décision COMED
+                        <span className={fr.cx("fr-sr-only")}>{linkSuffix}</span>
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Accordion>
+  );
+}
 
 const REVIEW_MESSAGE = "Qualification automatique à valider";
 
@@ -187,6 +272,7 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
     fieldsToReview = [],
     requetePieceDataUrl = null,
     latestComedDecisionPieceDataUrl = null,
+    previousComedDecisions = [],
   } = props;
   const [result, formAction, isPending] = useActionState(
     validateCaseFileQualificationFormAction,
@@ -388,6 +474,7 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
             {comedDecisionSensToReview && <ReviewWarning id={comedDecisionSensReviewId} />}
           </div>
         </div>
+        <ComedDecisionHistory decisions={previousComedDecisions} />
 
         {statusLabel === UNDER_INSTRUCTION_STATUS_LABEL && (
           <>

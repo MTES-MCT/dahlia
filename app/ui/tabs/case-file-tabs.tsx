@@ -190,6 +190,17 @@ export async function CaseFileTabs({
                   ? `${caseFilePath}/pieces/${encodeURIComponent(latestComedDecision.encodedFileId)}/data`
                   : null
               }
+              // Most recent first; the latest feeds the fields above, not the list.
+              previousComedDecisions={(comedDecisions ?? [])
+                .slice(0, -1)
+                .toReversed()
+                .map((decision) => ({
+                  encodedFileId: decision.encodedFileId,
+                  dateDecision: decision.dateDecision,
+                  numeroRecours: decision.numeroRecours,
+                  sensDecision: decision.sensDecision,
+                  dataUrl: `${caseFilePath}/pieces/${encodeURIComponent(decision.encodedFileId)}/data`,
+                }))}
             />
             <CaseFileCommentsPanel
               availableTags={availableTags}
