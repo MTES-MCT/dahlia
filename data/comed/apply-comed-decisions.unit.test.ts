@@ -1,15 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockDeep, type DeepMockProxy } from "vitest-mock-extended";
-import type { PrismaClient } from "@prisma/client";
+import type { ComedDecisionSens, PrismaClient } from "@prisma/client";
 import {
   applyComedDecisions,
-  comedDecisionValuesOf,
   comedFieldChangesOf,
-  mostRecentComedDecision,
-  parseComedDate,
-  parseNumeroRecours,
   planComedCaseFileUpdate,
 } from "./apply-comed-decisions";
+import {
+  comedDecisionValuesOf,
+  mostRecentComedDecision,
+  parseComedDate,
+  parseComedDecisionSens,
+  parseNumeroRecours,
+} from "@/app/lib/comed-decision";
 
 const utc = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
@@ -18,12 +21,14 @@ function decision(
   dateDecision: string | null,
   eventCreationDate = "2025-11-04",
   numeroRecours: string | null = `R-${encodedFileId}`,
+  sensDecision: ComedDecisionSens | null = null,
 ) {
   return {
     encodedFileId,
     eventCreationDate: utc(eventCreationDate),
     numeroRecours,
     dateDecision: dateDecision ? utc(dateDecision) : null,
+    sensDecision,
   };
 }
 
@@ -32,6 +37,7 @@ const emptyCaseFile = {
   caseFileNumber: "2500001",
   comDaloNumber: null,
   comedDecisionDate: null,
+  comedDecisionSens: null,
 };
 
 describe("parseComedDate", () => {
@@ -54,6 +60,19 @@ describe("parseNumeroRecours", () => {
     expect(parseNumeroRecours("")).toBeNull();
     expect(parseNumeroRecours("x".repeat(65))).toBeNull();
     expect(parseNumeroRecours({ value: "R1" })).toBeNull();
+  });
+});
+
+describe("parseComedDecisionSens", () => {
+  it("maps the DocumentIA codes, ignores unknown ones", () => {
+    expect(parseComedDecisionSens("prioritaire_urgent")).toBe("PRIORITAIRE_URGENT");
+    expect(parseComedDecisionSens(" Rejet ")).toBe("REJET");
+    expect(parseComedDecisionSens("irrecevable")).toBe("IRRECEVABLE");
+    expect(parseComedDecisionSens("reorientation")).toBe("REORIENTATION_HEBERGEMENT");
+    expect(parseComedDecisionSens("sans_objet")).toBe("SANS_OBJET");
+    expect(parseComedDecisionSens("favorable")).toBeNull();
+    expect(parseComedDecisionSens("")).toBeNull();
+    expect(parseComedDecisionSens(3)).toBeNull();
   });
 });
 
@@ -83,6 +102,17 @@ describe("planComedCaseFileUpdate", () => {
       comDaloNumber: "R-A1",
       comedDecisionDate: utc("2025-09-09"),
     });
+  });
+
+  it("fills an empty sens, keeps a stored one", () => {
+    const rejet = decision("A1", null, "2025-11-04", null, "REJET");
+    expect(planComedCaseFileUpdate(emptyCaseFile, rejet)).toEqual({ comedDecisionSens: "REJET" });
+    expect(
+      planComedCaseFileUpdate({ ...emptyCaseFile, comedDecisionSens: "SANS_OBJET" }, rejet),
+    ).toEqual({});
+    expect(
+      planComedCaseFileUpdate({ ...emptyCaseFile, comedDecisionSens: "SANS_OBJET" }, rejet, true),
+    ).toEqual({ comedDecisionSens: "REJET" });
   });
 
   it("never replaces a stored value", () => {
@@ -156,12 +186,14 @@ describe("comedDecisionValuesOf", () => {
       comedDecisionValuesOf("A1", utc("2025-11-04"), {
         numero_recours: "2024-034-001185",
         date_decision: "2025-09-09",
+        sens_decision: "prioritaire_urgent",
       }),
     ).toEqual({
       encodedFileId: "A1",
       eventCreationDate: utc("2025-11-04"),
       numeroRecours: "2024-034-001185",
       dateDecision: utc("2025-09-09"),
+      sensDecision: "PRIORITAIRE_URGENT",
     });
   });
 });
@@ -235,7 +267,12 @@ describe("applyComedDecisions", () => {
     await applyComedDecisions(prisma, { filter: {} });
     const emptyOnly = prisma.caseFile.findMany.mock.calls[0]![0]!.where!.AND as unknown[];
     expect(emptyOnly).toContainEqual({
-      OR: [{ comDaloNumber: null }, { comDaloNumber: "" }, { comedDecisionDate: null }],
+      OR: [
+        { comDaloNumber: null },
+        { comDaloNumber: "" },
+        { comedDecisionDate: null },
+        { comedDecisionSens: null },
+      ],
     });
 
     prisma.caseFile.findMany.mockClear();

@@ -25,7 +25,7 @@ vi.mock("next/headers", () => ({
 
 import { revalidatePath } from "next/cache";
 import {
-  updateCaseFileCommentFormAction,
+  updateCaseFileDefensePreparationFormAction,
   validateCaseFileQualificationFormAction,
 } from "./actions";
 import {
@@ -100,7 +100,8 @@ async function seedCaseFile(overrides?: {
 }
 
 // Classification fields shared by every qualification save: type de contentieux,
-// droit, tags, échéance à produire, and the permission scope.
+// droit, échéance à produire, and the permission scope. Tags are saved by the
+// comment action ("Préparation de la défense"), tested in the "tags" block.
 describe("validateCaseFileQualificationFormAction — champs de classification (integration)", () => {
   beforeAll(async () => {
     await setupTestDatabase();
@@ -382,7 +383,7 @@ describe("validateCaseFileQualificationFormAction — champs de classification (
     it("attache les tags sélectionnés au dossier", async () => {
       const { urgent, relancer } = await seedTags();
 
-      const result = await validateCaseFileQualificationFormAction(
+      const result = await updateCaseFileDefensePreparationFormAction(
         null,
         buildTagsFormData([urgent, relancer]),
       );
@@ -395,18 +396,18 @@ describe("validateCaseFileQualificationFormAction — champs de classification (
 
     it("remplace intégralement le jeu de tags", async () => {
       const { urgent, relancer } = await seedTags();
-      await validateCaseFileQualificationFormAction(null, buildTagsFormData([urgent, relancer]));
+      await updateCaseFileDefensePreparationFormAction(null, buildTagsFormData([urgent, relancer]));
 
-      await validateCaseFileQualificationFormAction(null, buildTagsFormData([relancer]));
+      await updateCaseFileDefensePreparationFormAction(null, buildTagsFormData([relancer]));
 
       expect(await currentTagIds()).toEqual([relancer]);
     });
 
     it("retire tous les tags quand la sélection est vide", async () => {
       const { urgent } = await seedTags();
-      await validateCaseFileQualificationFormAction(null, buildTagsFormData([urgent]));
+      await updateCaseFileDefensePreparationFormAction(null, buildTagsFormData([urgent]));
 
-      await validateCaseFileQualificationFormAction(null, buildTagsFormData([]));
+      await updateCaseFileDefensePreparationFormAction(null, buildTagsFormData([]));
 
       expect(await currentTagIds()).toEqual([]);
     });
@@ -414,7 +415,7 @@ describe("validateCaseFileQualificationFormAction — champs de classification (
     it("dédoublonne les identifiants envoyés deux fois", async () => {
       const { urgent } = await seedTags();
 
-      const result = await validateCaseFileQualificationFormAction(
+      const result = await updateCaseFileDefensePreparationFormAction(
         null,
         buildTagsFormData([urgent, urgent]),
       );
@@ -426,10 +427,10 @@ describe("validateCaseFileQualificationFormAction — champs de classification (
     // The ids travel in hidden inputs, so they are forgeable.
     it("refuse un identifiant de tag inexistant", async () => {
       const { urgent } = await seedTags();
-      await validateCaseFileQualificationFormAction(null, buildTagsFormData([urgent]));
+      await updateCaseFileDefensePreparationFormAction(null, buildTagsFormData([urgent]));
       vi.mocked(revalidatePath).mockClear();
 
-      const result = await validateCaseFileQualificationFormAction(
+      const result = await updateCaseFileDefensePreparationFormAction(
         null,
         buildTagsFormData([999999]),
       );
@@ -447,7 +448,7 @@ describe("validateCaseFileQualificationFormAction — champs de classification (
       });
       formData.append("tagIds", "abc");
 
-      expect(await validateCaseFileQualificationFormAction(null, formData)).toEqual({
+      expect(await updateCaseFileDefensePreparationFormAction(null, formData)).toEqual({
         ok: false,
         error: "Tag invalide.",
       });
@@ -457,19 +458,25 @@ describe("validateCaseFileQualificationFormAction — champs de classification (
     // must never clear the tags it did not show.
     it("ne touche pas aux tags quand le champ n'a pas été rendu", async () => {
       const { urgent } = await seedTags();
-      await validateCaseFileQualificationFormAction(null, buildTagsFormData([urgent]));
+      await updateCaseFileDefensePreparationFormAction(null, buildTagsFormData([urgent]));
 
-      await validateCaseFileQualificationFormAction(
+      const result = await updateCaseFileDefensePreparationFormAction(
         null,
-        buildFormData({ caseFileNumber: CASE_FILE_NUMBER, litigationType: "REFERE" }),
+        buildFormData({
+          jurisdictionCode: "TA069",
+          caseFileNumber: CASE_FILE_NUMBER,
+          comment: "Sans picker",
+        }),
       );
+
+      expect(result).toEqual({ ok: true });
 
       expect(await currentTagIds()).toEqual([urgent]);
     });
 
     it("interdit la suppression d'un tag encore utilisé", async () => {
       const { urgent } = await seedTags();
-      await validateCaseFileQualificationFormAction(null, buildTagsFormData([urgent]));
+      await updateCaseFileDefensePreparationFormAction(null, buildTagsFormData([urgent]));
 
       // The `Restrict` foreign key is the last-resort guard behind the count
       // check performed by the admin delete action.
@@ -478,7 +485,7 @@ describe("validateCaseFileQualificationFormAction — champs de classification (
 
     it("détache les tags quand le dossier est supprimé", async () => {
       const { urgent } = await seedTags();
-      await validateCaseFileQualificationFormAction(null, buildTagsFormData([urgent]));
+      await updateCaseFileDefensePreparationFormAction(null, buildTagsFormData([urgent]));
 
       await testPrisma.caseFile.delete({ where: CASE_FILE_WHERE });
 
@@ -720,7 +727,7 @@ describe("validateCaseFileQualificationFormAction (integration)", () => {
   });
 });
 
-describe("updateCaseFileCommentFormAction (integration)", () => {
+describe("updateCaseFileDefensePreparationFormAction (integration)", () => {
   beforeAll(async () => {
     await setupTestDatabase();
   });
@@ -744,7 +751,10 @@ describe("updateCaseFileCommentFormAction (integration)", () => {
   }
 
   it("enregistre le commentaire général sans espaces superflus", async () => {
-    const result = await updateCaseFileCommentFormAction(null, commentForm("  À relancer\n"));
+    const result = await updateCaseFileDefensePreparationFormAction(
+      null,
+      commentForm("  À relancer\n"),
+    );
 
     expect(result).toEqual({ ok: true });
     const updated = await testPrisma.caseFile.findUniqueOrThrow({ where: CASE_FILE_WHERE });
@@ -753,16 +763,21 @@ describe("updateCaseFileCommentFormAction (integration)", () => {
   });
 
   it("efface le commentaire lorsqu'il est vidé", async () => {
-    await updateCaseFileCommentFormAction(null, commentForm("À relancer"));
+    await updateCaseFileDefensePreparationFormAction(null, commentForm("À relancer"));
 
-    expect(await updateCaseFileCommentFormAction(null, commentForm("   "))).toEqual({ ok: true });
+    expect(await updateCaseFileDefensePreparationFormAction(null, commentForm("   "))).toEqual({
+      ok: true,
+    });
 
     const updated = await testPrisma.caseFile.findUniqueOrThrow({ where: CASE_FILE_WHERE });
     expect(updated.comment).toBeNull();
   });
 
   it("refuse un commentaire trop long", async () => {
-    const result = await updateCaseFileCommentFormAction(null, commentForm("x".repeat(10001)));
+    const result = await updateCaseFileDefensePreparationFormAction(
+      null,
+      commentForm("x".repeat(10001)),
+    );
 
     expect(result).toEqual({ ok: false, error: "Commentaire trop long." });
   });
@@ -772,7 +787,10 @@ describe("updateCaseFileCommentFormAction (integration)", () => {
       user: { id: "no-scope", isValidated: true, isAdmin: false },
     });
 
-    const result = await updateCaseFileCommentFormAction(null, commentForm("À relancer"));
+    const result = await updateCaseFileDefensePreparationFormAction(
+      null,
+      commentForm("À relancer"),
+    );
 
     expect(result).toEqual({ ok: false, error: "Dossier introuvable." });
     const unchanged = await testPrisma.caseFile.findUniqueOrThrow({ where: CASE_FILE_WHERE });
@@ -780,7 +798,7 @@ describe("updateCaseFileCommentFormAction (integration)", () => {
   });
 
   it("ne touche pas à la qualification", async () => {
-    await updateCaseFileCommentFormAction(null, commentForm("À relancer"));
+    await updateCaseFileDefensePreparationFormAction(null, commentForm("À relancer"));
 
     const updated = await testPrisma.caseFile.findUniqueOrThrow({ where: CASE_FILE_WHERE });
     expect(updated.qualificationValidatedAt).toBeNull();

@@ -1,9 +1,12 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
-import { CaseFileCommentsPanel, type PieceCommentView } from "./case-file-comments-panel";
+import {
+  CaseFileDefensePreparationPanel,
+  type PieceCommentView,
+} from "./case-file-defense-preparation-panel";
 
 vi.mock("@/app/(protected)/case_files/[jurisdictionCode]/[caseFileNumber]/actions", () => ({
-  updateCaseFileCommentFormAction: vi.fn(async () => ({ ok: true })),
+  updateCaseFileDefensePreparationFormAction: vi.fn(async () => ({ ok: true })),
 }));
 
 const PIECE_COMMENTS: PieceCommentView[] = [
@@ -15,13 +18,17 @@ const PIECE_COMMENTS: PieceCommentView[] = [
   },
 ];
 
-function renderPanel(overrides: Partial<React.ComponentProps<typeof CaseFileCommentsPanel>> = {}) {
+function renderPanel(
+  overrides: Partial<React.ComponentProps<typeof CaseFileDefensePreparationPanel>> = {},
+) {
   render(
-    <CaseFileCommentsPanel
+    <CaseFileDefensePreparationPanel
       jurisdictionCode="TA069"
       caseFileNumber="2600001"
       comment="Dossier suivi"
       pieceComments={PIECE_COMMENTS}
+      availableTags={[{ id: 1, label: "Urgent", color: "pink-tuile" }]}
+      tags={[]}
       {...overrides}
     />,
   );
@@ -31,7 +38,7 @@ function commentField() {
   return screen.getByRole("textbox", { name: "Commentaire général" }) as HTMLTextAreaElement;
 }
 
-describe("CaseFileCommentsPanel", () => {
+describe("CaseFileDefensePreparationPanel", () => {
   afterEach(() => {
     cleanup();
   });
@@ -79,5 +86,21 @@ describe("CaseFileCommentsPanel", () => {
 
     expect(commentField().value).toBe("Dossier suivi");
     expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("active l'enregistrement quand les tags changent et les restaure à l'annulation", () => {
+    renderPanel({ tags: [{ id: 1, label: "Urgent", color: "pink-tuile" }] });
+    const save = screen.getByRole("button", { name: "Enregistrer" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Retirer le tag Urgent" }));
+
+    expect(save.disabled).toBe(false);
+    expect(screen.getByRole("status").textContent).toBe("Modifications non enregistrées.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+
+    expect(save.disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Retirer le tag Urgent" })).toBeTruthy();
   });
 });

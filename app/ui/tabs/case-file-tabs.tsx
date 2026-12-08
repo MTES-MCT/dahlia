@@ -8,6 +8,7 @@ import { fetchCaseFileEventsTableData } from "@/app/lib/data/case-file-events";
 import {
   fetchCaseFilePiecesFiltered,
   fetchCommentedPieces,
+  fetchComedDecisions,
   fetchRequetePiece,
 } from "@/app/lib/data/attached-files";
 import { fetchRelatedCaseFiles } from "@/app/lib/data/related-case-files";
@@ -27,7 +28,7 @@ import { RefreshCaseFileButton } from "@/app/ui/button/refresh-case-file-button"
 import { DataTable, type DataTableColumn } from "@/app/ui/table/data-table";
 import { PiecesWorkspace, type WorkspacePiece } from "@/app/ui/pieces/pieces-workspace";
 import { CaseFileInfoPanel } from "@/app/ui/case-file/case-file-info-panel";
-import { CaseFileCommentsPanel } from "@/app/ui/case-file/case-file-comments-panel";
+import { CaseFileDefensePreparationPanel } from "@/app/ui/case-file/case-file-defense-preparation-panel";
 import { CaseFileQualificationPanel } from "@/app/ui/case-file/case-file-qualification-panel";
 import {
   getFieldsToReview,
@@ -96,24 +97,28 @@ export async function CaseFileTabs({
   };
   const showDebugTab = isDebugTabEnabled(searchParams, isAdmin);
 
-  const [relatedCaseFiles, commentedPieces, requetePiece, pieces, historiqueTable, debugSnapshot] =
-    await Promise.all([
-      tab === "synthese" ? fetchRelatedCaseFiles(caseFileKey) : null,
-      tab === "synthese" ? fetchCommentedPieces(caseFileKey) : null,
-      tab === "synthese" ? fetchRequetePiece(caseFileKey) : null,
-      tab === "pieces"
-        ? fetchCaseFilePiecesFiltered(
-            caseFileKey,
-            PIECES_DEFAULT_SORT_BY,
-            PIECES_DEFAULT_ORDER,
-            null,
-          )
-        : null,
-      tab === "historique" ? fetchCaseFileEventsTableData(caseFileKey, searchParams) : null,
-      tab === "debug" && showDebugTab ? fetchCaseFileDebugSnapshot(caseFileKey) : null,
-    ]);
+  const [
+    relatedCaseFiles,
+    commentedPieces,
+    requetePiece,
+    comedDecisions,
+    pieces,
+    historiqueTable,
+    debugSnapshot,
+  ] = await Promise.all([
+    tab === "synthese" ? fetchRelatedCaseFiles(caseFileKey) : null,
+    tab === "synthese" ? fetchCommentedPieces(caseFileKey) : null,
+    tab === "synthese" ? fetchRequetePiece(caseFileKey) : null,
+    tab === "synthese" ? fetchComedDecisions(caseFileKey) : null,
+    tab === "pieces"
+      ? fetchCaseFilePiecesFiltered(caseFileKey, PIECES_DEFAULT_SORT_BY, PIECES_DEFAULT_ORDER, null)
+      : null,
+    tab === "historique" ? fetchCaseFileEventsTableData(caseFileKey, searchParams) : null,
+    tab === "debug" && showDebugTab ? fetchCaseFileDebugSnapshot(caseFileKey) : null,
+  ]);
 
   const caseFilePath = caseFileHref(caseFileKey);
+  const latestComedDecision = comedDecisions?.at(-1) ?? null;
 
   // Within the "Favoris" / "Autres pièces" groups (split client-side, order
   // kept): event date desc, then name asc.
@@ -162,10 +167,10 @@ export async function CaseFileTabs({
               rightType={caseFile.rightType}
               comDaloNumber={caseFile.comDaloNumber}
               comedDecisionDate={caseFile.comedDecisionDate}
+              comedDecisionSens={caseFile.comedDecisionSens}
               productionDeadlineType={caseFile.productionDeadlineType}
               productionDeadlineDate={caseFile.productionDeadlineDate}
               tags={toCaseFileTagViews(caseFile.caseFileTags)}
-              availableTags={availableTags}
               reviewState={getQualificationReviewState(
                 caseFile.qualificationValidatedAt,
                 getLastClassifierChangeAt(caseFile.fieldChanges),
@@ -180,8 +185,23 @@ export async function CaseFileTabs({
                   ? `${caseFilePath}/pieces/${encodeURIComponent(requetePiece.encodedFileId)}/data`
                   : null
               }
+              latestComedDecisionPieceDataUrl={
+                latestComedDecision
+                  ? `${caseFilePath}/pieces/${encodeURIComponent(latestComedDecision.encodedFileId)}/data`
+                  : null
+              }
+              // Most recent first; the latest feeds the fields above, not the list.
+              previousComedDecisions={(comedDecisions ?? [])
+                .slice(0, -1)
+                .toReversed()
+                .map((decision) => ({
+                  ...decision,
+                  dataUrl: `${caseFilePath}/pieces/${encodeURIComponent(decision.encodedFileId)}/data`,
+                }))}
             />
-            <CaseFileCommentsPanel
+            <CaseFileDefensePreparationPanel
+              availableTags={availableTags}
+              tags={toCaseFileTagViews(caseFile.caseFileTags)}
               jurisdictionCode={caseFile.jurisdictionCode}
               caseFileNumber={caseFile.caseFileNumber}
               comment={caseFile.comment}

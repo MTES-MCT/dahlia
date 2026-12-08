@@ -9,7 +9,9 @@ import { ButtonsGroup } from "@codegouvfr/react-dsfr/ButtonsGroup";
 import { Input } from "@codegouvfr/react-dsfr/Input";
 import { CASE_FILE_COMMENT_MAX_LENGTH } from "@/app/lib/case-file-comment";
 import { CollapsiblePanel } from "@/app/ui/panel/collapsible-panel";
-import { updateCaseFileCommentFormAction } from "@/app/(protected)/case_files/[jurisdictionCode]/[caseFileNumber]/actions";
+import { updateCaseFileDefensePreparationFormAction } from "@/app/(protected)/case_files/[jurisdictionCode]/[caseFileNumber]/actions";
+import { TagPicker } from "@/app/ui/form/tag-picker";
+import { type CaseFileTagView } from "@/app/lib/case-file-tags";
 
 export type PieceCommentView = {
   encodedFileId: string;
@@ -24,7 +26,15 @@ type Props = {
   caseFileNumber: string;
   comment: string | null;
   pieceComments: PieceCommentView[];
+  availableTags: CaseFileTagView[];
+  tags: CaseFileTagView[];
 };
+
+// True when the picked tags differ from the saved ones. Order-insensitive:
+// removing then re-adding a tag is not a change. Ids are unique on both sides.
+function areTagIdsChanged(savedTagIds: readonly number[], tagIds: readonly number[]): boolean {
+  return tagIds.length !== savedTagIds.length || tagIds.some((id) => !savedTagIds.includes(id));
+}
 
 // Local time of a successful save, e.g. "14h05".
 function formatSaveTime(date: Date): string {
@@ -80,19 +90,26 @@ function PieceComments({ pieceComments }: { pieceComments: PieceCommentView[] })
   );
 }
 
-// "Commentaires" block of the synthèse tab: read-only pièce comments (edited
+// "Préparation de la défense" block of the synthèse tab: tags, read-only pièce comments (edited
 // from the pièces tab) and the editable general comment of the case file.
-export function CaseFileCommentsPanel({
+export function CaseFileDefensePreparationPanel({
   jurisdictionCode,
   caseFileNumber,
   comment,
   pieceComments,
+  availableTags,
+  tags,
 }: Props) {
   const savedValue = comment ?? "";
   const [value, setValue] = useState(savedValue);
+  const savedTagIds = tags.map((tag) => tag.id);
+  const [tagIds, setTagIds] = useState<number[]>(savedTagIds);
   const [savedAt, setSavedAt] = useState<string | null>(null);
-  const [result, formAction, isPending] = useActionState(updateCaseFileCommentFormAction, null);
-  const isDirty = value !== savedValue;
+  const [result, formAction, isPending] = useActionState(
+    updateCaseFileDefensePreparationFormAction,
+    null,
+  );
+  const isDirty = value !== savedValue || areTagIdsChanged(savedTagIds, tagIds);
 
   // React to a new action result during render (guarded against re-runs). The
   // server trims the comment, so align the field with what was stored.
@@ -107,7 +124,7 @@ export function CaseFileCommentsPanel({
 
   return (
     <CollapsiblePanel
-      title="Commentaires"
+      title="Préparation de la défense"
       hint="Visible par les agents en charge du dossier"
       defaultOpen
     >
@@ -116,6 +133,14 @@ export function CaseFileCommentsPanel({
       <form action={formAction}>
         <input type="hidden" name="jurisdictionCode" value={jurisdictionCode} />
         <input type="hidden" name="caseFileNumber" value={caseFileNumber} />
+
+        <TagPicker
+          availableTags={availableTags}
+          selectedIds={tagIds}
+          onChange={setTagIds}
+          className={clsx(fr.cx("fr-mb-3w"), "max-w-120")}
+          label="Mots clés : identification du type de défense"
+        />
 
         <Input
           label="Commentaire général"
@@ -145,7 +170,10 @@ export function CaseFileCommentsPanel({
                 priority: "secondary",
                 type: "button",
                 disabled: !isDirty || isPending,
-                onClick: () => setValue(savedValue),
+                onClick: () => {
+                  setValue(savedValue);
+                  setTagIds(savedTagIds);
+                },
               },
             ]}
           />

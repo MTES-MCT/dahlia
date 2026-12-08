@@ -3,6 +3,7 @@ import { render, screen, cleanup } from "@testing-library/react";
 import { CaseFileTabs } from "./case-file-tabs";
 import {
   fetchCaseFilePiecesFiltered,
+  fetchComedDecisions,
   fetchCommentedPieces,
   fetchRequetePiece,
 } from "@/app/lib/data/attached-files";
@@ -19,6 +20,7 @@ vi.mock("@/app/lib/data/attached-files", () => ({
   fetchCaseFilePiecesFiltered: vi.fn(),
   fetchCommentedPieces: vi.fn(),
   fetchRequetePiece: vi.fn(),
+  fetchComedDecisions: vi.fn(async () => []),
 }));
 
 vi.mock(
@@ -196,10 +198,33 @@ describe("CaseFileTabs", () => {
     expect(fetchRequetePiece).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("heading", { name: "Informations du dossier" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Qualification du dossier" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Commentaires" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Préparation de la défense" })).toBeTruthy();
     expect(fetchCaseFilePiecesFiltered).not.toHaveBeenCalled();
     expect(fetchCaseFileEventsTableData).not.toHaveBeenCalled();
     expect(fetchCaseFileDebugSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("liste les décisions COMED antérieures de la plus récente à la plus ancienne", async () => {
+    const decision = (encodedFileId: string, date: string) => ({
+      encodedFileId,
+      eventCreationDate: new Date(date),
+      dateDecision: new Date(date),
+      numeroRecours: `N-${encodedFileId}`,
+      sensDecision: null,
+    });
+    // fetchComedDecisions returns them oldest first.
+    vi.mocked(fetchComedDecisions).mockResolvedValueOnce([
+      decision("C1", "2024-01-10"),
+      decision("C2", "2025-02-06"),
+      decision("C3", "2026-01-12"),
+    ]);
+    await renderCaseFileTabs({ ...baseProps, tab: "synthese" });
+
+    const numbers = screen
+      .getAllByRole("row", { hidden: true })
+      .slice(1)
+      .map((row) => row.querySelectorAll("td")[1]?.textContent);
+    expect(numbers).toEqual(["N-C2", "N-C1"]);
   });
 
   it("affiche les pièces quand tab=pieces", async () => {

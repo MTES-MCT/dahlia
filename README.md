@@ -764,8 +764,9 @@ interprétées sont aussi mis à jour, sans appel à DocumentIA :
 
 - `attached_files.dahliaType` passe à `DECISION_COMED` pour chaque pièce
   confirmée, et revient à `null` si une réinterprétation la classe autrement ;
-- le dossier reçoit le `numero_recours` (`comDaloNumber`) et la `date_decision`
-  (`comedDecisionDate`) de sa décision **la plus récente** (date de décision
+- le dossier reçoit le `numero_recours` (`comDaloNumber`), la `date_decision`
+  (`comedDecisionDate`) et le `sens_decision` (`comedDecisionSens` : code
+  DocumentIA traduit, un code inconnu est ignoré) de sa décision **la plus récente** (date de décision
   extraite, puis date de dépôt de la pièce). Par défaut, **champs vides
   uniquement** : une valeur déjà saisie est conservée. Avec
   `--force-document-ia`, une valeur différente de la décision la plus récente
@@ -863,6 +864,7 @@ erDiagram
         string comment "nullable"
         string comDaloNumber "nullable"
         DateTime comedDecisionDate "nullable, date"
+        enum comedDecisionSens "nullable, ComedDecisionSens"
         DateTime qualificationValidatedAt "nullable"
         int chamberId FK "nullable"
         int mainClaimantId FK

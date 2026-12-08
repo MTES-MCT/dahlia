@@ -16,14 +16,15 @@ export type TagPickerProps = {
   // Every existing tag, already sorted by label. Users pick from this list only:
   // creating a tag is reserved to administrators.
   availableTags: readonly CaseFileTagView[];
-  defaultSelectedIds: number[];
+  selectedIds: readonly number[];
+  onChange: (selectedIds: number[]) => void;
+  label: string;
   className?: string;
 };
 
-// Tag picker of a form: the selection is submitted as hidden `tagIds` fields.
-export function TagPicker({ availableTags, defaultSelectedIds, className }: TagPickerProps) {
-  const [selectedIds, setSelectedIds] = useState<number[]>(defaultSelectedIds);
-
+// Controlled tag picker of a form: the selection is submitted as hidden
+// `tagIds` fields.
+export function TagPicker({ availableTags, selectedIds, onChange, className, label }: TagPickerProps) {
   return (
     <>
       {/* autoComplete="off": Firefox restores hidden inputs on reload, by
@@ -35,8 +36,9 @@ export function TagPicker({ availableTags, defaultSelectedIds, className }: TagP
       <TagCombobox
         availableTags={availableTags}
         selectedIds={selectedIds}
-        onChange={setSelectedIds}
+        onChange={onChange}
         className={className}
+        label={label}
       />
     </>
   );
@@ -46,7 +48,7 @@ export type TagComboboxProps = {
   availableTags: readonly CaseFileTagView[];
   selectedIds: readonly number[];
   onChange: (selectedIds: number[]) => void;
-  label?: string;
+  label: string;
   className?: string;
   // Classes of the text input itself (e.g. to cap its width).
   inputClassName?: string;
@@ -58,7 +60,7 @@ export function TagCombobox({
   availableTags,
   selectedIds,
   onChange,
-  label = "Mots-clés",
+  label,
   className,
   inputClassName,
 }: TagComboboxProps) {
