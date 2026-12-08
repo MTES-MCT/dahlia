@@ -12,7 +12,7 @@ import {
 } from "@/app/lib/pieces-table";
 import { buildWordAndFilter, combineAnd, facetSearchWords } from "@/app/lib/search-where";
 import { type SortOrder } from "@/app/lib/table-sort";
-import { comedDecisionValuesOf, compareComedDecisions } from "@/data/comed/apply-comed-decisions";
+import { comedDecisionValuesOf, compareComedDecisions } from "@/app/lib/comed-decision";
 
 const PIECES_LIST_SELECT = {
   encodedFileId: true,

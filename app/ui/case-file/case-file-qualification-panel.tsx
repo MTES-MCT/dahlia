@@ -22,6 +22,7 @@ import {
   type ProductionDeadlineType,
 } from "@/app/lib/case-file-enums";
 import { formatDateFr, formatDateInputValue } from "@/app/lib/case-file-format";
+import type { ComedDecisionValues } from "@/app/lib/comed-decision";
 import {
   type ClassifierQualificationField,
   type QualificationReviewState,
@@ -57,13 +58,8 @@ export type CaseFileQualificationPanelProps = {
   previousComedDecisions?: ComedDecisionHistoryItem[];
 };
 
-export type ComedDecisionHistoryItem = {
-  encodedFileId: string;
-  dateDecision: Date | null;
-  numeroRecours: string | null;
-  sensDecision: ComedDecisionSens | null;
-  dataUrl: string;
-};
+// A COMED decision plus the inline route of its pièce.
+export type ComedDecisionHistoryItem = ComedDecisionValues & { dataUrl: string };
 
 const NOT_PROVIDED = "Non renseigné";
 
@@ -344,6 +340,7 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
               target="_blank"
               rel="noopener noreferrer"
               className={fr.cx("fr-link")}
+              title="Voir la requête - nouvelle fenêtre"
             >
               Voir la requête
             </a>
@@ -408,6 +405,7 @@ export function CaseFileQualificationPanel(props: CaseFileQualificationPanelProp
               target="_blank"
               rel="noopener noreferrer"
               className={fr.cx("fr-link")}
+              title="Voir la dernière décision COMED - nouvelle fenêtre"
             >
               Voir la dernière décision COMED
             </a>

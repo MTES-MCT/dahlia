@@ -28,7 +28,7 @@ import { RefreshCaseFileButton } from "@/app/ui/button/refresh-case-file-button"
 import { DataTable, type DataTableColumn } from "@/app/ui/table/data-table";
 import { PiecesWorkspace, type WorkspacePiece } from "@/app/ui/pieces/pieces-workspace";
 import { CaseFileInfoPanel } from "@/app/ui/case-file/case-file-info-panel";
-import { CaseFileCommentsPanel } from "@/app/ui/case-file/case-file-comments-panel";
+import { CaseFileDefensePreparationPanel } from "@/app/ui/case-file/case-file-defense-preparation-panel";
 import { CaseFileQualificationPanel } from "@/app/ui/case-file/case-file-qualification-panel";
 import {
   getFieldsToReview,
@@ -195,14 +195,11 @@ export async function CaseFileTabs({
                 .slice(0, -1)
                 .toReversed()
                 .map((decision) => ({
-                  encodedFileId: decision.encodedFileId,
-                  dateDecision: decision.dateDecision,
-                  numeroRecours: decision.numeroRecours,
-                  sensDecision: decision.sensDecision,
+                  ...decision,
                   dataUrl: `${caseFilePath}/pieces/${encodeURIComponent(decision.encodedFileId)}/data`,
                 }))}
             />
-            <CaseFileCommentsPanel
+            <CaseFileDefensePreparationPanel
               availableTags={availableTags}
               tags={toCaseFileTagViews(caseFile.caseFileTags)}
               jurisdictionCode={caseFile.jurisdictionCode}

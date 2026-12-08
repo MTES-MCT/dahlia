@@ -14,8 +14,9 @@ enum RightType {
   NI_DALO_NI_DAHO // Ni DALO ni DAHO (référé liberté, hébergement d'urgence, amende…)
 }
 
-// Sens de la décision COMED, saisi depuis le bloc « Qualification du dossier »
-// ou repris de la dernière décision COMED interprétée par DocumentIA.
+// Outcome of the COMED decision, entered from the "Qualification du dossier"
+// block or taken from the latest COMED decision interpreted by DocumentIA.
+// Inline comments are the French UI labels.
 enum ComedDecisionSens {
   PRIORITAIRE_URGENT // Prioritaire et urgent
   NON_PRIORITAIRE // Non prioritaire
@@ -93,11 +94,11 @@ model CaseFile {
   summary        String?
 
   // Manually entered from the "Qualification du dossier" block.
-  comDaloNumber     String?
-  comedDecisionDate DateTime? @db.Date
-  comedDecisionSens ComedDecisionSens?
-  // General comment on the case file, entered from the "Commentaires" block.
-  comment           String?
+  comDaloNumber            String?
+  comedDecisionDate        DateTime?          @db.Date
+  comedDecisionSens        ComedDecisionSens?
+  // General comment on the case file, entered from the "Préparation de la défense" block.
+  comment                  String?
   // Last time an agent reviewed and validated the qualification block. The
   // block asks for a new review when the classifier changed a field after it.
   qualificationValidatedAt DateTime?

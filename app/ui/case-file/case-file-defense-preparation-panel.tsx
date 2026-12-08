@@ -92,7 +92,7 @@ function PieceComments({ pieceComments }: { pieceComments: PieceCommentView[] })
 
 // "Préparation de la défense" block of the synthèse tab: tags, read-only pièce comments (edited
 // from the pièces tab) and the editable general comment of the case file.
-export function CaseFileCommentsPanel({
+export function CaseFileDefensePreparationPanel({
   jurisdictionCode,
   caseFileNumber,
   comment,

@@ -3,14 +3,16 @@ import { mockDeep, type DeepMockProxy } from "vitest-mock-extended";
 import type { ComedDecisionSens, PrismaClient } from "@prisma/client";
 import {
   applyComedDecisions,
-  comedDecisionValuesOf,
   comedFieldChangesOf,
+  planComedCaseFileUpdate,
+} from "./apply-comed-decisions";
+import {
+  comedDecisionValuesOf,
   mostRecentComedDecision,
   parseComedDate,
   parseComedDecisionSens,
   parseNumeroRecours,
-  planComedCaseFileUpdate,
-} from "./apply-comed-decisions";
+} from "@/app/lib/comed-decision";
 
 const utc = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 

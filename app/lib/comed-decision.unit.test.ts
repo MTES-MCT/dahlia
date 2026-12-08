@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { compareComedDecisions } from "@/data/comed/apply-comed-decisions";
+import { compareComedDecisions } from "@/app/lib/comed-decision";
 
 const decision = (encodedFileId: string, dateDecision: string | null, deposit: string) => ({
   encodedFileId,

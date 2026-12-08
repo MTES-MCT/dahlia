@@ -50,8 +50,6 @@ Workflow obligatoire pour créer une migration tant que ces colonnes existent :
 # 1. Générer la migration SANS l'appliquer
 pnpm exec prisma migrate dev --create-only --name <nom>
 # 2. Éditer prisma/migrations/<…>_<nom>/migration.sql :
-#    (avec l'outil d'édition de fichier, pas un heredoc Bash : guard-bash vérifie
-#    le fichier avant d'exécuter la commande et bloquerait la correction elle-même)
 #    supprimer toute ligne parasite : ALTER COLUMN … DROP DEFAULT sur les colonnes
 #    générées (actors.displayName*, colonnes *Normalized de attached_files,
 #    case_file_events, measures, statuses) et DROP INDEX "case_files_memoryDeadlineDate_idx"

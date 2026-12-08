@@ -1,6 +1,9 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
-import { CaseFileCommentsPanel, type PieceCommentView } from "./case-file-comments-panel";
+import {
+  CaseFileDefensePreparationPanel,
+  type PieceCommentView,
+} from "./case-file-defense-preparation-panel";
 
 vi.mock("@/app/(protected)/case_files/[jurisdictionCode]/[caseFileNumber]/actions", () => ({
   updateCaseFileDefensePreparationFormAction: vi.fn(async () => ({ ok: true })),
@@ -15,9 +18,11 @@ const PIECE_COMMENTS: PieceCommentView[] = [
   },
 ];
 
-function renderPanel(overrides: Partial<React.ComponentProps<typeof CaseFileCommentsPanel>> = {}) {
+function renderPanel(
+  overrides: Partial<React.ComponentProps<typeof CaseFileDefensePreparationPanel>> = {},
+) {
   render(
-    <CaseFileCommentsPanel
+    <CaseFileDefensePreparationPanel
       jurisdictionCode="TA069"
       caseFileNumber="2600001"
       comment="Dossier suivi"
@@ -33,7 +38,7 @@ function commentField() {
   return screen.getByRole("textbox", { name: "Commentaire général" }) as HTMLTextAreaElement;
 }
 
-describe("CaseFileCommentsPanel", () => {
+describe("CaseFileDefensePreparationPanel", () => {
   afterEach(() => {
     cleanup();
   });

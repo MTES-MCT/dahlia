@@ -310,6 +310,7 @@ describe("CaseFileQualificationPanel", () => {
         previousComedDecisions: [
           {
             encodedFileId: "A1",
+            eventCreationDate: new Date("2024-03-20T00:00:00Z"),
             dateDecision: new Date("2024-03-14T00:00:00Z"),
             numeroRecours: "69-2024-00377",
             sensDecision: "REJET",
@@ -326,6 +327,7 @@ describe("CaseFileQualificationPanel", () => {
         previousComedDecisions: [
           {
             encodedFileId: "A1",
+            eventCreationDate: new Date("2024-03-20T00:00:00Z"),
             dateDecision: new Date("2024-03-14T00:00:00Z"),
             numeroRecours: "69-2024-00377",
             sensDecision: "REJET",
@@ -333,6 +335,7 @@ describe("CaseFileQualificationPanel", () => {
           },
           {
             encodedFileId: "A2",
+            eventCreationDate: new Date("2025-01-01T00:00:00Z"),
             dateDecision: null,
             numeroRecours: null,
             sensDecision: null,
