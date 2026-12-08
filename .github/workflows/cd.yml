@@ -10,12 +10,6 @@ on:
 permissions:
   contents: read
 
-# Queue preprod deployments: two overlapping Scalingo deployments can skip the
-# postdeploy hook (and its migrations). Never cancel one mid-migration.
-concurrency:
-  group: deploy-preprod
-  cancel-in-progress: false
-
 jobs:
   ci:
     name: 🧹 Lint and Test
