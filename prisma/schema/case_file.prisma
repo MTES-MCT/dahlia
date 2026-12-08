@@ -19,10 +19,9 @@ enum RightType {
 // Inline comments are the French UI labels.
 enum ComedDecisionSens {
   PRIORITAIRE_URGENT // Prioritaire et urgent
-  NON_PRIORITAIRE // Non prioritaire
   REJET // Rejet
   IRRECEVABLE // Irrecevable
-  REORIENTATION_HEBERGEMENT // Réorientation vers un hébergement
+  REORIENTATION // Réorientation vers un hébergement
   SANS_OBJET // Sans objet
 }
 

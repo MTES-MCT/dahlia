@@ -83,10 +83,9 @@ export function rightTypeLabel(value: RightType | null | undefined): string | un
 // Display order of the "Sens de la décision COMED" select.
 export const COMED_DECISION_SENS_LABELS: Record<ComedDecisionSens, string> = {
   PRIORITAIRE_URGENT: "Prioritaire et urgent",
-  NON_PRIORITAIRE: "Non prioritaire",
   REJET: "Rejet",
   IRRECEVABLE: "Irrecevable",
-  REORIENTATION_HEBERGEMENT: "Réorientation vers un hébergement",
+  REORIENTATION: "Réorientation vers un hébergement",
   SANS_OBJET: "Sans objet",
 };
 

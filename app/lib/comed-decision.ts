@@ -41,20 +41,25 @@ export function parseNumeroRecours(value: unknown): string | null {
   return raw && raw.length <= COM_DALO_NUMBER_MAX_LENGTH ? raw : null;
 }
 
-// DocumentIA "sens_decision" codes (as observed in the extractions). Unknown
+// DocumentIA "sens_decision" codes are the lowercase enum values. Unknown
 // codes are ignored: the agent fills the field by hand.
-const SENS_DECISION_BY_CODE: Record<string, ComedDecisionSens> = {
-  prioritaire_urgent: "PRIORITAIRE_URGENT",
-  non_prioritaire: "NON_PRIORITAIRE",
-  rejet: "REJET",
-  irrecevable: "IRRECEVABLE",
-  reorientation: "REORIENTATION_HEBERGEMENT",
-  sans_objet: "SANS_OBJET",
-};
-
 export function parseComedDecisionSens(value: unknown): ComedDecisionSens | null {
   if (typeof value !== "string") return null;
-  return SENS_DECISION_BY_CODE[value.trim().toLowerCase()] ?? null;
+
+  switch (value.trim().toLowerCase()) {
+    case "prioritaire_urgent":
+      return "PRIORITAIRE_URGENT";
+    case "rejet":
+      return "REJET";
+    case "irrecevable":
+      return "IRRECEVABLE";
+    case "reorientation":
+      return "REORIENTATION";
+    case "sans_objet":
+      return "SANS_OBJET";
+  }
+
+  return null;
 }
 
 export function comedDecisionValuesOf(
