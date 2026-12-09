@@ -6,6 +6,8 @@ model Department {
   jurisdictionId Int?
   jurisdiction   Jurisdiction? @relation(fields: [jurisdictionId], references: [id], onDelete: SetNull)
 
+  defenseBriefSettings DefenseBriefSettings?
+
   @@index([jurisdictionId])
   @@map("departments")
 }

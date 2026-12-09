@@ -29,6 +29,9 @@ model User {
   // Dashboard searches saved by this user.
   savedSearches SavedSearch[]
 
+  // Defense brief settings last saved by this admin.
+  defenseBriefSettingsUpdates DefenseBriefSettings[]
+
   @@map("users")
 }
 

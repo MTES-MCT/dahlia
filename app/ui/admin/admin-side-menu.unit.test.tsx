@@ -64,6 +64,15 @@ describe("AdminSideMenu", () => {
     ).toBe("page");
   });
 
+  it("affiche le lien Configuration des mémoires, actif sur /admin/defense-briefs", () => {
+    mockUsePathname.mockReturnValue("/admin/defense-briefs");
+    const { container } = render(<AdminSideMenu />);
+
+    const link = container.querySelector('a[href="/admin/defense-briefs"]');
+    expect(link?.textContent).toContain("Configuration des mémoires");
+    expect(link?.getAttribute("aria-current")).toBe("page");
+  });
+
   it("marque Mots-clés comme actif sur /admin/tags", () => {
     mockUsePathname.mockReturnValue("/admin/tags");
     const { container } = render(<AdminSideMenu />);

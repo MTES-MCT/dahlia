@@ -61,6 +61,19 @@ erDiagram
         int jurisdictionId FK "nullable"
     }
 
+    DefenseBriefSettings {
+        string departmentCode PK,FK
+        enum prefectCivility "MONSIEUR | MADAME"
+        string prefectDesignation "multi-ligne"
+        enum issuingDirection "DDETS | DDETSPP | OTHER"
+        string issuingDirectionOther
+        string directionAddress
+        string directionEmail
+        string directionPhone
+        datetime updatedAt
+        string updatedById FK "nullable"
+    }
+
     Urgency {
         int id PK
         string key "nullable"
@@ -286,6 +299,8 @@ erDiagram
     User                ||--o{ UserJurisdictionScope : "périmètre de droit"
     Jurisdiction        ||--o{ UserJurisdictionScope : "périmètre de droit"
     Jurisdiction        |o--o{ Department : "couvre"
+    Department          ||--o| DefenseBriefSettings : "configuration des mémoires"
+    User                |o--o{ DefenseBriefSettings : "updatedBy"
     User                ||--o{ SavedSearch : "recherches sauvegardées"
     Urgency             ||--o{ CaseFile : "has urgency"
     Status              ||--o{ CaseFile : "lastStatus"
