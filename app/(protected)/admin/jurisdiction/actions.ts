@@ -40,7 +40,10 @@ function findDepartmentConflict(
   });
 
   if (departmentsInAnotherJurisdiction.length === 0) return null;
-  return `Les departements ${departmentsInAnotherJurisdiction.map((department) => department.code).join(", ")} sont déjà assignés à une autre juridiction.`;
+  if (departmentsInAnotherJurisdiction.length === 1) {
+    return `Le département ${departmentsInAnotherJurisdiction[0].code} est déjà assigné à une autre juridiction.`;
+  }
+  return `Les départements ${departmentsInAnotherJurisdiction.map((department) => department.code).join(", ")} sont déjà assignés à une autre juridiction.`;
 }
 
 // Admins may edit the display name, the memo recipient court and the covered
