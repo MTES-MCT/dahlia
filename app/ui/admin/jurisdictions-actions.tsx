@@ -143,7 +143,7 @@ function EditJurisdictionForm({
             nativeTextAreaProps={{
               name: "courtAddress",
               rows: 3,
-              autoComplete: "street-address",
+              autoComplete: "off",
               defaultValue: jurisdiction.courtAddress,
             }}
           />
