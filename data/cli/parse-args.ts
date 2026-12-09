@@ -1,3 +1,4 @@
+import { isDocumentIaEnvConfigured } from "../document-ia/client";
 import { ENRICH_MODES, type Args, type EnrichMode } from "../scrape/pipeline";
 import { syncAnonymizeByDefault } from "../sync-anonymize-default";
 import { telerecoursApiJurisdictionCode } from "../telerecours/http";
@@ -187,6 +188,15 @@ export function parseArgs(argv: string[] = process.argv): ScrapeCliArgs {
 
   if (args.forceUpdatePieceName && args.enrich === "none") {
     console.warn("⚠ --force-update-piece-name ignoré : --enrich none saute les phases B et C.");
+  }
+
+  if (args.documentIa && !isDocumentIaEnvConfigured()) {
+    console.warn(
+      "WARNING: Configuration DocumentIA manquante (DOCUMENT_IA_URL et DOCUMENT_IA_API_KEY). " +
+        "--document-ia et --force-document-ia sont ignorés.",
+    );
+    args.documentIa = false;
+    args.forceDocumentIa = false;
   }
 
   console.log("--------------------------------------------------");
