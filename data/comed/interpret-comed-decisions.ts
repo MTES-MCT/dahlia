@@ -182,20 +182,45 @@ async function saveInterpretation(
   });
 }
 
-async function interpretOne(
+function failedOutcome(error: unknown): InterpretationOutcome {
+  return { status: "FAILED", errorMessage: describeError(error) };
+}
+
+// Download the pièce (awaited, so Télérecours downloads stay sequential), then
+// start its DocumentIA execution without waiting for it: the returned promise
+// settles with the outcome and never rejects.
+async function startInterpretation(
   decision: ComedDecision,
   telerecours: TelerecoursClient,
   shortName: string,
   documentIa: DocumentIaClient,
-): Promise<InterpretationOutcome> {
-  const file = await telerecours.downloadFile(decision.encodedFileId, shortName);
-  const mimeType = detectMimeType(file.data, file.mimeType);
-  const reason = unsupportedFileReason(file.data, mimeType);
-  if (reason) {
-    return { status: "SKIPPED", errorMessage: reason };
+): Promise<{ outcome: Promise<InterpretationOutcome> }> {
+  try {
+    const file = await telerecours.downloadFile(decision.encodedFileId, shortName);
+    const mimeType = detectMimeType(file.data, file.mimeType);
+    const reason = unsupportedFileReason(file.data, mimeType);
+    if (reason) {
+      return { outcome: Promise.resolve({ status: "SKIPPED", errorMessage: reason }) };
+    }
+    return {
+      outcome: interpretFile(decision, file.data, file.fileName, mimeType!, documentIa).catch(
+        failedOutcome,
+      ),
+    };
+  } catch (error) {
+    return { outcome: Promise.resolve(failedOutcome(error)) };
   }
+}
+
+async function interpretFile(
+  decision: ComedDecision,
+  data: Buffer,
+  fileName: string | undefined,
+  mimeType: string,
+  documentIa: DocumentIaClient,
+): Promise<InterpretationOutcome> {
   const execution = await documentIa.interpret(
-    { data: file.data, fileName: file.fileName ?? decision.fileName, mimeType: mimeType! },
+    { data, fileName: fileName ?? decision.fileName, mimeType },
     {
       documentTypes: COMED_DOCUMENT_TYPES,
       metadata: {
@@ -261,25 +286,34 @@ export async function interpretComedDecisions(
 
   let index = 0;
   for (const [key, group] of byCaseFile) {
+    // Batch per case file: its pièces are downloaded one by one, but their
+    // DocumentIA executions run concurrently (the API takes one file per
+    // execution); results are saved once all of them have settled.
+    // ponytail: concurrency capped by the pièces of one case file, add a pool
+    // across case files if DocumentIA throughput allows it (300 req/min per key).
+    const started: {
+      decision: ComedDecision;
+      label: string;
+      outcome: Promise<InterpretationOutcome>;
+    }[] = [];
     for (const decision of group.filter(isTodo)) {
       index++;
       const shortName = shortNames.get(key) ?? decision.jurisdictionCode;
       const label =
         `  [${index}/${todo.length}] ${decision.jurisdictionCode} ${decision.caseFileNumber} ` +
         `${decision.fileName}`;
+      const { outcome } = await startInterpretation(
+        decision,
+        options.getTelerecoursClient(shortName),
+        shortName,
+        options.documentIa,
+      );
+      started.push({ decision, label, outcome });
+      if (index < todo.length && rateLimitMs > 0) await sleep(rateLimitMs);
+    }
 
-      let outcome: InterpretationOutcome;
-      try {
-        outcome = await interpretOne(
-          decision,
-          options.getTelerecoursClient(shortName),
-          shortName,
-          options.documentIa,
-        );
-      } catch (error) {
-        outcome = { status: "FAILED", errorMessage: describeError(error) };
-      }
-
+    for (const { decision, label, outcome: pending } of started) {
+      const outcome = await pending;
       try {
         await saveInterpretation(prisma, decision, options.documentIa.workflowId, outcome);
       } catch (error) {
@@ -308,8 +342,6 @@ export async function interpretComedDecisions(
         stats.notComed++;
         console.log(`${label} → pas une décision COMED (${outcome.documentType ?? "inconnu"})`);
       }
-
-      if (index < todo.length && rateLimitMs > 0) await sleep(rateLimitMs);
     }
 
     if (options.apply && stats.applied) {
