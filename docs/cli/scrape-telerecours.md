@@ -4,6 +4,7 @@ topics: [telerecours, scrape, cli]
 code:
   - data/cli/scrape-telerecours.ts
   - data/scrape/pipeline.ts
+  - data/scrape/phase-b5-enrich-reconciled.ts
 pnpm: scrape:telerecours
 ---
 
@@ -47,10 +48,10 @@ Le script lit les variables préfixées par le code de juridiction Dahlia (`--ju
 | `--legalEntityDivisionIds <ids>` | env `…_DIVISIONS`              | Liste d'IDs de divisions, séparés par des virgules (ex. `2488,1234`). Surcharge la variable d'env. Cible aussi les dossiers à enrichir (phases B/C).                                                                          |
 | `--anonymize`                    | hors prod, sauf `NO_ANONYMIZE` | Anonymise les acteurs et leurs noms dans les textes du dossier avant insertion (voir « Anonymisation »). Défaut via `syncAnonymizeByDefault()` : activée sauf `ENVIRONMENT=production` ou `NO_ANONYMIZE=true`.                |
 | `--no-anonymize`                 | —                              | Désactive l'anonymisation pour ce run.                                                                                                                                                                                        |
-| `--enrich <all\|ongoing\|none>`  | `ongoing`                      | Phases B et C : `ongoing` (hors « Terminé »), `all` (y compris terminés), `none` (saute B et C). N'affecte pas la phase A.5.                                                                                                  |
+| `--enrich <all\|ongoing\|none>`  | `ongoing`                      | Phases B et C : `ongoing` (hors « Terminé »), `all` (y compris terminés), `none` (saute B, B.5 et C). N'affecte pas la phase A.5 (`--all`).                                                                                   |
 | `--update-piece-name`            | `false`                        | Phase B : renseigne `dahliaName` des pièces vides à partir du nom de fichier (cf. [update-piece-names.md](update-piece-names.md)). Jamais d'écrasement d'un nom déjà saisi ; tracé dans `field_changes` (`origin = scraper`). |
-| `--force-update-piece-name`      | `false`                        | Implique `--update-piece-name`. Renomme aussi les pièces déjà nommées, **sauf** celles qu'un utilisateur a renommées (`origin = user` dans `field_changes`). Sans effet (avertissement) avec `--enrich none`.                 |
-| `--force`                        | `false`                        | Phases B et C : supprime événements, pièces (métadonnées Dahlia comprises) et liens entre dossiers présents en base mais plus renvoyés par Télérecours.                                                                       |
+| `--force-update-piece-name`      | `false`                        | Implique `--update-piece-name`. Renomme aussi les pièces déjà nommées, **sauf** celles qu'un utilisateur a renommées (`origin = user` dans `field_changes`). Sans effet (avertissement) avec `--enrich none` (B, B.5, C).     |
+| `--force`                        | `false`                        | Phases B, B.5 et C : supprime événements, pièces (métadonnées Dahlia comprises) et liens entre dossiers présents en base mais plus renvoyés par Télérecours.                                                                  |
 | `--classify`                     | `false`                        | Phase D : déduit `litigationType`, `rightType`, `summary` (voir [classify-case-files.md](classify-case-files.md)).                                                                                                            |
 | `--classify-overwrite`           | `false`                        | Implique `--classify`. Réécrit aussi les caractéristiques déjà renseignées.                                                                                                                                                   |
 | `--document-ia`                  | `false`                        | Phase E : interprétation DocumentIA des décisions COMED du périmètre (cf. `--enrich`). Voir [interpret-comed-decisions.md](interpret-comed-decisions.md).                                                                     |
@@ -108,8 +109,8 @@ data/
   telerecours/                 # auth OIDC/PKCE, http, TelerecoursClient
   persistence/                 # upsertCaseFile, enrichCaseFile, content-hash, pièces
   scrape/
-    pipeline.ts                # runScrape : A.0 → A → A.5 → B → C → [D] → [E]
-    phase-a0.ts, phase-a-list.ts, phase-b-enrich.ts, phase-c-related.ts
+    pipeline.ts                # runScrape : A.0 → A → (A.5 | B.5*) → B → C → [D] → [E]  (*B.5 si enrich≠none)
+    phase-a0.ts, phase-a-list.ts, phase-b5-enrich-reconciled.ts, phase-b-enrich.ts, phase-c-related.ts
     phase-d-classify.ts, phase-e-document-ia.ts, where.ts
   classification/              # phase D (moteur + règles)
   document-ia/                 # client phase E
@@ -132,7 +133,8 @@ flowchart LR
 
   CLI --> A0[Phase A.0<br/>catalogue statuts]
   A0 --> A[Phase A<br/>liste dossiers]
-  A --> B[Phase B<br/>enrichissement]
+  A --> REC{A.5 ou B.5}
+  REC --> B[Phase B<br/>enrichissement]
   B --> C[Phase C<br/>dossiers liés]
   C --> D
   D --> E
@@ -140,10 +142,10 @@ flowchart LR
 
 ```
 
-| Traitement                                                                      | Phases                                                                                                                                                              | Options CLI                                                                      |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| **Anonymisation** (acteurs Télérecours, noms dans titres / événements / pièces) | **A** (upsert liste : acteurs principaux), **B** (détail complet), **C** (import d’un dossier lié : acteurs + détail ; même enrichissement que B si `--enrich all`) | `--anonymize`, `--no-anonymize` (défaut `syncAnonymizeByDefault()`)              |
-| **Renommage des pièces** (`dahliaName` depuis le nom de fichier)                | **B** uniquement en pratique courante ; **C** seulement quand le lié est enrichi comme en B (`--enrich all`)                                                        | `--update-piece-name`, `--force-update-piece-name` (ignoré avec `--enrich none`) |
+| Traitement                                                                      | Phases                                                                                                                                                              | Options CLI                                                                                  |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **Anonymisation** (acteurs Télérecours, noms dans titres / événements / pièces) | **A** (upsert liste : acteurs principaux), **B** (détail complet), **C** (import d’un dossier lié : acteurs + détail ; même enrichissement que B si `--enrich all`) | `--anonymize`, `--no-anonymize` (défaut `syncAnonymizeByDefault()`)                          |
+| **Renommage des pièces** (`dahliaName` depuis le nom de fichier)                | **B**, **B.5** (si `enrich≠none`) ; **C** si `--enrich all`                                                                                                         | `--update-piece-name`, `--force-update-piece-name` (ignoré avec `--enrich none` : B, B.5, C) |
 
 Phases **D** et **E** ne relancent pas l’anonymisation des payloads Télérecours ni le renommage automatique des pièces. En **E**, la réponse DocumentIA est anonymisée avant enregistrement selon `syncAnonymizeByDefault()` (règle distincte de `--anonymize`).
 
@@ -197,20 +199,47 @@ sequenceDiagram
 
 ---
 
-## Phase A.5 — Réconciliation (soft-delete)
+## Réconciliation après la phase A (liste complète uniquement)
 
-Exécutée **uniquement** si la Phase A n'a enregistré **aucune** page en erreur. Sinon, marquer supprimés les dossiers encore dans Télérecours mais absents de `seen` serait dangereux.
+Ignorée si la phase A a des **pages en erreur** (un numéro absent de `seen` pourrait encore exister dans Télérecours).
+
+Le périmètre des dossiers « absents » suit `scrapedPerimeterWhere` : instance `--jurisdiction`, divisions ciblées, `isDeleted: false`, et hors statut « Terminé » **en base** sauf avec `--all` ([`where.ts`](../../data/scrape/where.ts)).
+
+| Mode                             | Comportement                                                                                                                                                                                                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`--all`** (phase **A.5**)      | Dossiers absents de la liste **complète** → **soft-delete** (plus dans Télérecours pour ce périmètre).                                                                                                                                                      |
+| **Sans `--all`** (phase **B.5**) | Dossiers absents de la liste **en cours** → **enrichissement** (souvent passés « Terminé » côté Télérecours). **Succès** : dossier **visible** avec dernier état (`isDeleted` reste `false`). **Échec** enrich (ex. dossier introuvable) → **soft-delete**. |
+
+### Phase A.5 (`--all`)
 
 ```mermaid
 sequenceDiagram
   participant S as CLI scrape
   participant PG as Postgres
 
-  Note over S: ignorée si la Phase A a des pages en erreur
   S->>PG: soft-delete dossiers du périmètre absents de la liste Phase A
 ```
 
-Le périmètre suit `scrapedPerimeterWhere` : instance `--jurisdiction`, divisions ciblées, et hors « Terminé » sauf `--all` ([`where.ts`](../../data/scrape/where.ts)).
+### Phase B.5 (défaut, sans `--all`)
+
+```mermaid
+sequenceDiagram
+  participant S as CLI scrape
+  participant API as Télérecours API
+  participant PG as Postgres
+
+  loop chaque dossier absent de la liste en cours
+    S->>API: enrichissement (détail, pièces, événements…)
+    alt succès
+      API-->>S: dernier état (ex. Terminé)
+      S->>PG: upsert, isDeleted false
+    else échec
+      S->>PG: soft-delete
+    end
+  end
+```
+
+Comme B et C : **sautée avec `--enrich none`** (les dossiers absents de la liste en cours ne sont pas réconciliés ce run). Réutilise renommage pièces et `--force` comme la phase B.
 
 ---
 
@@ -335,14 +364,15 @@ Seuls les préfixes `/api/case-file`, `/api/parametres` et `/api/file-api` sont 
 
 ## Matrice phases × options
 
-| Phase | Toujours           | Condition / option                                                                          |
-| ----- | ------------------ | ------------------------------------------------------------------------------------------- |
-| A.0   | oui                | —                                                                                           |
-| A     | oui                | `--page`, `--size`, `--sort`, `--all`, divisions                                            |
-| A.5   | si liste complète  | ignorée si pages en erreur                                                                  |
-| B, C  | si `enrich ≠ none` | `ongoing` / `all` ; `--force`, renommage pièces                                             |
-| D     | non                | `--classify` ; `--dry-run` affecte l'écriture                                               |
-| E     | non                | `--document-ia` ; `--dry-run` affecte le report sur dossier, pas le stockage interprétation |
+| Phase | Toujours                                      | Condition / option                                                                          |
+| ----- | --------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| A.0   | oui                                           | —                                                                                           |
+| A     | oui                                           | `--page`, `--size`, `--sort`, `--all`, divisions                                            |
+| A.5   | si liste complète et `--all`                  | soft-delete des absents ; ignorée si pages en erreur                                        |
+| B.5   | liste complète, sans `--all`, `enrich ≠ none` | enrich des absents ; soft-delete si échec                                                   |
+| B, C  | si `enrich ≠ none`                            | `ongoing` / `all` ; `--force`, renommage pièces                                             |
+| D     | non                                           | `--classify` ; `--dry-run` affecte l'écriture                                               |
+| E     | non                                           | `--document-ia` ; `--dry-run` affecte le report sur dossier, pas le stockage interprétation |
 
 ## Tests
 

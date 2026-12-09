@@ -34,14 +34,14 @@ export const SCRAPE_USAGE = `Usage: pnpm scrape:telerecours -- [options]
                                    Défaut : <JURIDICTION>_TELERECOURS_DIVISIONS.
   --anonymize                      Anonymise les acteurs et leurs noms dans les textes du dossier avant insertion (défaut hors production, sauf NO_ANONYMIZE=true).
   --no-anonymize                   Désactive l'anonymisation.
-  --enrich <all|ongoing|none>      Phases B et C : ongoing (défaut, hors « Terminé »),
-                                   all (y compris terminés), none (saute B et C).
+  --enrich <all|ongoing|none>      Phases B, B.5 et C : ongoing (défaut, hors « Terminé »),
+                                   all (y compris terminés), none (saute B, B.5 et C).
   --update-piece-name              Renseigne le nom Dahlia des pièces sans nom à partir du
                                    nom de fichier (ex. P_34_requete.pdf → 034 requete).
   --force-update-piece-name        Implique --update-piece-name ; renomme aussi les pièces déjà
                                    nommées (par le scraper ou un script), sauf celles qu'un
-                                   utilisateur a renommées. Sans effet avec --enrich none.
-  --force                          Phases B et C : supprime les événements, pièces (et leurs
+                                   utilisateur a renommées. Sans effet avec --enrich none (B/B.5/C).
+  --force                          Phases B, B.5 et C : supprime les événements, pièces (et leurs
                                    métadonnées Dahlia) et liens entre dossiers présents en base
                                    mais plus renvoyés par Télérecours pour le dossier.
   --classify                       Exécute la phase D : classification automatique des dossiers.
@@ -187,7 +187,9 @@ export function parseArgs(argv: string[] = process.argv): ScrapeCliArgs {
   }
 
   if (args.forceUpdatePieceName && args.enrich === "none") {
-    console.warn("⚠ --force-update-piece-name ignoré : --enrich none saute les phases B et C.");
+    console.warn(
+      "⚠ --force-update-piece-name ignoré : --enrich none saute les phases B, B.5 et C.",
+    );
   }
 
   if (args.documentIa && !isDocumentIaEnvConfigured()) {

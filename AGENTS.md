@@ -66,6 +66,8 @@ applique aussitôt et échoue avant qu'on puisse corriger le SQL.
 
 `pnpm scrape:telerecours` : scrape l'API Télérecours et **upsert** en base. Options, `.env`, phases A.0→E et exemples : [`docs/cli/scrape-telerecours.md`](docs/cli/scrape-telerecours.md). Index CLI : [`docs/cli/README.md`](docs/cli/README.md). Identifiants : `<JURIDICTION>_TELERECOURS_USERNAME/PASSWORD` dans `.env`.
 
+Réconciliation (liste phase A complète) : `--all` → A.5 soft-delete des absents ; sans `--all` et `enrich≠none` → B.5 (enrichissement des absents de la liste en cours, visible si succès) ; `--enrich none` → pas de B.5. Détail : fiche scrape.
+
 **`--jurisdiction` des scripts CLI de `data/`** : désigne toujours une **juridiction Dahlia** (`Jurisdiction.shortName` : `TA069`, `TA069bis`…), jamais un code tribunal. Elle détermine trois choses :
 
 - **Accès** : `<shortName>_TELERECOURS_USERNAME/PASSWORD`.
