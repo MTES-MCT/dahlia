@@ -50,7 +50,11 @@ Le traitement se fait **dossier par dossier** (ici comme en Phase E du
 scraper) : toutes les pièces candidates du dossier sont interprétées, puis ses
 décisions confirmées (y compris celles des lancements précédents) sont
 aussitôt reportées sur le modèle (`data/comed/apply-comed-decisions.ts`) avant
-de passer au dossier suivant. Un lancement interrompu conserve donc les
+de passer au dossier suivant. Au sein d'un dossier, les pièces sont
+téléchargées une à une (pause `rateLimitMs` entre deux téléchargements), mais
+leurs exécutions DocumentIA tournent **en parallèle** : l'API v2 n'accepte
+qu'un fichier par exécution, le batch se fait donc côté Dahlia. Les résultats
+sont enregistrés une fois toutes les exécutions du dossier terminées. Un lancement interrompu conserve donc les
 dossiers déjà traités. Les dossiers dont toutes les pièces sont déjà
 interprétées sont aussi mis à jour, sans appel à DocumentIA :
 
