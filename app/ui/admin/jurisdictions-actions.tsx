@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import clsx from "clsx";
 import { fr } from "@codegouvfr/react-dsfr";
 import { Alert } from "@codegouvfr/react-dsfr/Alert";
 import { Button } from "@codegouvfr/react-dsfr/Button";
@@ -72,6 +73,7 @@ function EditJurisdictionForm({
 
       <Input
         label="Code"
+        className="max-w-md"
         hintText="Code Télérecours (non modifiable)"
         nativeInputProps={{
           name: "shortName",
@@ -83,7 +85,7 @@ function EditJurisdictionForm({
       <Input
         label="Nom"
         hintText="Obligatoire"
-        className={fr.cx("fr-mt-2w")}
+        className={clsx(fr.cx("fr-mt-2w"), "max-w-md")}
         nativeInputProps={{
           name: "name",
           required: true,
@@ -95,7 +97,7 @@ function EditJurisdictionForm({
       <Select
         label="Départements"
         hint="Départements couverts par la juridiction. Maintenez Ctrl (Cmd sur Mac) pour en sélectionner plusieurs. Entre parenthèses : juridiction à laquelle le département est déjà rattaché ; retirez-le d'abord de celle-ci."
-        className={fr.cx("fr-mt-2w")}
+        className={clsx(fr.cx("fr-mt-2w"), "max-w-md")}
         nativeSelectProps={{
           name: "departmentCodes",
           multiple: true,
@@ -117,6 +119,7 @@ function EditJurisdictionForm({
         <div className={fr.cx("fr-fieldset__element")}>
           <Input
             label="Désignation du tribunal"
+            className="max-w-md"
             hintText="Ex. : Tribunal administratif de Lyon"
             nativeInputProps={{
               name: "courtName",
@@ -129,6 +132,7 @@ function EditJurisdictionForm({
         <div className={fr.cx("fr-fieldset__element")}>
           <Input
             label="Désignation de la présidence du tribunal"
+            className="max-w-md"
             hintText="Ex. : Madame la Présidente du tribunal"
             nativeInputProps={{
               name: "courtPresidency",
@@ -141,6 +145,7 @@ function EditJurisdictionForm({
         <div className={fr.cx("fr-fieldset__element")}>
           <Input
             label="Adresse du tribunal administratif"
+            className="max-w-md"
             hintText="Une ligne par ligne d'adresse"
             textArea
             nativeTextAreaProps={{
