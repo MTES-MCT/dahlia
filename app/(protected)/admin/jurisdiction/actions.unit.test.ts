@@ -6,6 +6,7 @@ const mockGetSession = vi.fn();
 const mockRevalidatePath = vi.fn();
 const mockJurisdictionUpdate = vi.fn();
 const mockDepartmentFindMany = vi.fn();
+const mockDepartmentUpdateMany = vi.fn();
 const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
 
 vi.mock("@/app/lib/auth", () => ({
@@ -24,6 +25,12 @@ vi.mock("@/app/lib/prisma", () => ({
     department: {
       findMany: (...args: unknown[]) => mockDepartmentFindMany(...args),
     },
+    // Interactive transaction: run the callback against the same mocks.
+    $transaction: (callback: (tx: unknown) => Promise<unknown>) =>
+      callback({
+        jurisdiction: { update: (...args: unknown[]) => mockJurisdictionUpdate(...args) },
+        department: { updateMany: (...args: unknown[]) => mockDepartmentUpdateMany(...args) },
+      }),
   },
 }));
 
@@ -71,6 +78,7 @@ describe("admin jurisdiction actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockDepartmentFindMany.mockResolvedValue([]);
+    mockDepartmentUpdateMany.mockResolvedValue({ count: 0 });
   });
 
   describe("updateJurisdictionFormAction", () => {
@@ -130,8 +138,11 @@ describe("admin jurisdiction actions", () => {
           courtName: "",
           courtPresidency: "",
           courtAddress: "",
-          departments: { set: [] },
         },
+      });
+      expect(mockDepartmentUpdateMany).toHaveBeenLastCalledWith({
+        where: { jurisdictionId: 1, code: { notIn: [] } },
+        data: { jurisdictionId: null },
       });
       expect(mockRevalidatePath).toHaveBeenCalledWith("/admin/jurisdiction");
       expect(auditEvents()).toEqual([
@@ -150,6 +161,7 @@ describe("admin jurisdiction actions", () => {
         { code: "69", jurisdictionId: 1 },
         { code: "01", jurisdictionId: null },
       ]);
+      mockDepartmentUpdateMany.mockResolvedValueOnce({ count: 2 });
 
       const result = await updateJurisdictionFormAction(
         null,
@@ -173,9 +185,40 @@ describe("admin jurisdiction actions", () => {
           courtName: "Tribunal administratif de Lyon",
           courtPresidency: "Madame la Présidente du tribunal",
           courtAddress: "184 rue Duguesclin\n69433 Lyon Cedex 03",
-          departments: { set: [{ code: "69" }, { code: "01" }] },
         },
       });
+      expect(mockDepartmentUpdateMany).toHaveBeenNthCalledWith(1, {
+        where: {
+          code: { in: ["69", "01"] },
+          OR: [{ jurisdictionId: null }, { jurisdictionId: 1 }],
+        },
+        data: { jurisdictionId: 1 },
+      });
+      expect(mockDepartmentUpdateMany).toHaveBeenNthCalledWith(2, {
+        where: { jurisdictionId: 1, code: { notIn: ["69", "01"] } },
+        data: { jurisdictionId: null },
+      });
+    });
+
+    it("annule si un département est rattaché ailleurs entre contrôle et écriture", async () => {
+      mockAdminSession();
+      mockJurisdictionUpdate.mockResolvedValue({ id: 1 });
+      mockDepartmentFindMany.mockResolvedValue([{ code: "69", jurisdictionId: null }]);
+      // Claimed concurrently: the guarded update matches no row.
+      mockDepartmentUpdateMany.mockResolvedValueOnce({ count: 0 });
+
+      const result = await updateJurisdictionFormAction(
+        null,
+        buildFormData({ id: "1", name: "Lyon" }, ["69"]),
+      );
+
+      expect(result).toEqual({
+        ok: false,
+        error:
+          "Un département sélectionné vient d'être rattaché à une autre juridiction. Rechargez la page.",
+      });
+      expect(mockDepartmentUpdateMany).toHaveBeenCalledTimes(1);
+      expect(auditEvents()).toEqual([]);
     });
 
     it("refuse un code de département inconnu", async () => {

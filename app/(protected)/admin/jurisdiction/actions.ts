@@ -25,9 +25,13 @@ function parseDepartmentCodes(formData: FormData): string[] {
 
 type SelectedDepartment = { code: string; jurisdictionId: number | null };
 
+// Thrown inside the transaction when a selected department was claimed by
+// another jurisdiction after the pre-check, to roll the whole update back.
+class DepartmentClaimedError extends Error {}
+
 // Decides what happens when a selected department is already linked to
 // another jurisdiction. Returns an error message to reject the update, or
-// null to let `set` move the department to this jurisdiction.
+// null to let the update link the departments to this jurisdiction.
 function findDepartmentConflict(
   jurisdictionId: number,
   selected: SelectedDepartment[],
@@ -76,9 +80,24 @@ export const updateJurisdictionFormAction = withAdminAction(
     };
 
     try {
-      await prisma.jurisdiction.update({
-        where: { id: parsedId.value },
-        data: { ...data, departments: { set: departmentCodes.map((code) => ({ code })) } },
+      const jurisdictionId = parsedId.value;
+      await prisma.$transaction(async (tx) => {
+        await tx.jurisdiction.update({ where: { id: jurisdictionId }, data });
+        // The ownership filter is re-evaluated under the row lock, so a
+        // department claimed concurrently by another jurisdiction is not
+        // counted and the transaction rolls back.
+        const claimed = await tx.department.updateMany({
+          where: {
+            code: { in: departmentCodes },
+            OR: [{ jurisdictionId: null }, { jurisdictionId }],
+          },
+          data: { jurisdictionId },
+        });
+        if (claimed.count !== departmentCodes.length) throw new DepartmentClaimedError();
+        await tx.department.updateMany({
+          where: { jurisdictionId, code: { notIn: departmentCodes } },
+          data: { jurisdictionId: null },
+        });
       });
       logAdminAudit({
         actorId: admin.userId,
@@ -88,6 +107,13 @@ export const updateJurisdictionFormAction = withAdminAction(
       revalidatePath(ADMIN_JURISDICTION_PATH);
       return { ok: true };
     } catch (error) {
+      if (error instanceof DepartmentClaimedError) {
+        return {
+          ok: false,
+          error:
+            "Un département sélectionné vient d'être rattaché à une autre juridiction. Rechargez la page.",
+        };
+      }
       return {
         ok: false,
         error: describePrismaError(error, { P2025: "Juridiction introuvable." }),
