@@ -111,7 +111,7 @@ function EditJurisdictionForm({
 
       <fieldset className={fr.cx("fr-fieldset", "fr-mt-4w")}>
         <legend className={fr.cx("fr-fieldset__legend", "fr-h6")}>
-          Juridiction destinataire des mémoires
+          Destinataires des mémoires
         </legend>
         <div className={fr.cx("fr-fieldset__element")}>
           <Input
