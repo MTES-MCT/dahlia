@@ -7,15 +7,29 @@ import {
   describePrismaError,
   parsePositiveIntField,
   parseRequiredText,
+  type ParseResult,
 } from "@/app/lib/form-actions";
+import { COURT_FIELD_MAX_LENGTH, type CourtField } from "@/app/lib/jurisdiction-court";
 import { prisma } from "@/app/lib/prisma";
 
 export type JurisdictionMutationResult = AdminMutationResult;
 
 const ADMIN_JURISDICTION_PATH = "/admin/jurisdiction";
 
-function optionalText(formData: FormData, key: string): string {
-  return String(formData.get(key) ?? "").trim();
+// Optional memo recipient court fields, trimmed and length-checked.
+function parseCourtFields(formData: FormData): ParseResult<{ value: Record<CourtField, string> }> {
+  const value = {} as Record<CourtField, string>;
+  for (const [field, maxLength] of Object.entries(COURT_FIELD_MAX_LENGTH)) {
+    const text = String(formData.get(field) ?? "").trim();
+    if (text.length > maxLength) {
+      return {
+        ok: false,
+        error: `Un champ du tribunal destinataire dépasse ${maxLength} caractères.`,
+      };
+    }
+    value[field as CourtField] = text;
+  }
+  return { ok: true, value };
 }
 
 // Department codes picked in the multiple select, deduplicated.
@@ -61,6 +75,9 @@ export const updateJurisdictionFormAction = withAdminAction(
     const parsedName = parseRequiredText(formData, "name", "Le nom est obligatoire.");
     if (!parsedName.ok) return parsedName;
 
+    const parsedCourt = parseCourtFields(formData);
+    if (!parsedCourt.ok) return parsedCourt;
+
     const departmentCodes = parseDepartmentCodes(formData);
     const selected = await prisma.department.findMany({
       where: { code: { in: departmentCodes } },
@@ -72,12 +89,7 @@ export const updateJurisdictionFormAction = withAdminAction(
     const conflict = findDepartmentConflict(parsedId.value, selected);
     if (conflict) return { ok: false, error: conflict };
 
-    const data = {
-      name: parsedName.value,
-      courtName: optionalText(formData, "courtName"),
-      courtPresidency: optionalText(formData, "courtPresidency"),
-      courtAddress: optionalText(formData, "courtAddress"),
-    };
+    const data = { name: parsedName.value, ...parsedCourt.value };
 
     try {
       const jurisdictionId = parsedId.value;

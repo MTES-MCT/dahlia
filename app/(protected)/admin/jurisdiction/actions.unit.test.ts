@@ -221,6 +221,21 @@ describe("admin jurisdiction actions", () => {
       expect(auditEvents()).toEqual([]);
     });
 
+    it("refuse un champ du tribunal destinataire trop long", async () => {
+      mockAdminSession();
+
+      const result = await updateJurisdictionFormAction(
+        null,
+        buildFormData({ id: "1", name: "Lyon", courtAddress: "a".repeat(501) }),
+      );
+
+      expect(result).toEqual({
+        ok: false,
+        error: "Un champ du tribunal destinataire dépasse 500 caractères.",
+      });
+      expect(mockJurisdictionUpdate).not.toHaveBeenCalled();
+    });
+
     it("refuse un code de département inconnu", async () => {
       mockAdminSession();
       mockDepartmentFindMany.mockResolvedValue([{ code: "69", jurisdictionId: null }]);

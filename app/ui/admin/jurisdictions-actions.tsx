@@ -19,6 +19,7 @@ import { createModal } from "@codegouvfr/react-dsfr/Modal";
 import { useIsModalOpen } from "@codegouvfr/react-dsfr/Modal/useIsModalOpen";
 import { updateJurisdictionFormAction } from "@/app/(protected)/admin/jurisdiction/actions";
 import { type DepartmentOption, type JurisdictionAdminRow } from "@/app/lib/data/jurisdictions";
+import { COURT_FIELD_MAX_LENGTH } from "@/app/lib/jurisdiction-court";
 
 const editJurisdictionModal = createModal({
   isOpenedByDefault: false,
@@ -119,6 +120,7 @@ function EditJurisdictionForm({
             hintText="Ex. : Tribunal administratif de Lyon"
             nativeInputProps={{
               name: "courtName",
+              maxLength: COURT_FIELD_MAX_LENGTH.courtName,
               autoComplete: "off",
               defaultValue: jurisdiction.courtName,
             }}
@@ -130,6 +132,7 @@ function EditJurisdictionForm({
             hintText="Ex. : Madame la Présidente du tribunal"
             nativeInputProps={{
               name: "courtPresidency",
+              maxLength: COURT_FIELD_MAX_LENGTH.courtPresidency,
               autoComplete: "off",
               defaultValue: jurisdiction.courtPresidency,
             }}
@@ -142,6 +145,7 @@ function EditJurisdictionForm({
             textArea
             nativeTextAreaProps={{
               name: "courtAddress",
+              maxLength: COURT_FIELD_MAX_LENGTH.courtAddress,
               rows: 3,
               autoComplete: "off",
               defaultValue: jurisdiction.courtAddress,
