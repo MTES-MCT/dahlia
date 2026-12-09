@@ -33,6 +33,9 @@ describe("runScrape", () => {
       name: "",
       shortName: "TA069",
       jurisdictionCode: "TA069",
+      courtName: "",
+      courtPresidency: "",
+      courtAddress: "",
     });
     prisma.caseFile.updateMany.mockResolvedValue({ count: 0 });
     vi.spyOn(console, "log").mockImplementation(() => {});
