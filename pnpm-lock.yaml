@@ -83,8 +83,8 @@ importers:
         specifier: ^7.10.1
         version: 7.10.1(@types/node@26.6.11)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)
       rate-limiter-flexible:
-        specifier: 11.2.1
-        version: 11.2.1
+        specifier: 11.6.2
+        version: 11.6.2
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -3371,8 +3371,8 @@ packages:
   queue-microtask@1.2.3:
     resolution: {integrity: sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A==}
 
-  rate-limiter-flexible@11.2.1:
-    resolution: {integrity: sha512-JAaz01HZ893zAw+Hx5MdM1z3lLAkyVvNpqR+GNp0k3kjuQB8gY91fXhf5C0osWs+A7iKgFv585qzwmjS3aBHlA==}
+  rate-limiter-flexible@11.6.2:
+    resolution: {integrity: sha512-Ax2bdDUL65yyk82La3MtnCmJ9w743ImypLvS7y4MY6gUu3OQujEtbKy2Ekp9cGG/RV5OlhQ1eMhSMihvsWhSNw==}
 
   rc9@3.1.0:
     resolution: {integrity: sha512-ufjkNVzbRHKcCOmTahZkmVsyc3W+MSk3jY03m+a7tGHkIsdVMG9l10/3HvFbWkkKzY5VFp3pkRsIo/UYgmFL7Q==}
@@ -7266,7 +7266,7 @@ snapshots:
 
   queue-microtask@1.2.3: {}
 
-  rate-limiter-flexible@11.2.1: {}
+  rate-limiter-flexible@11.6.2: {}
 
   rc9@3.1.0:
     dependencies:
