@@ -7,6 +7,7 @@
 ^proxy\.ts$ => AGENTS.md « Organisation des dossiers » (proxy) / « Sécurité »
 ^app/.*/route\.ts$ => AGENTS.md « Sécurité » (garde d'accès des Route Handlers)
 ^data/cli/ => AGENTS.md « Import de données » + docs/cli/ (+ data/cli/README.md) + scripts package.json
+^data/scrape/ => docs/cli/scrape-telerecours.md + AGENTS.md « Import de données »
 ^docs/(cli|webapp|data-model|guides|operations|adr)/ => docs/README.md (index) ; croiser AGENTS.md si règle impérative
 ^(eslint\.config\.mjs|vitest.*\.config\.mts|tsconfig\.json|\.husky/) => hooks .agents/hooks/* (post-edit, stop-check)
 ^app/ui/ => skill rgaa-dsfr (nouveau motif d'accessibilité à documenter ?)

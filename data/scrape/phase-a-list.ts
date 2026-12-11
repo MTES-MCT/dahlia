@@ -147,25 +147,53 @@ function isExhaustedListPageRetry(error: unknown): boolean {
   return message.includes("failed after") && message.includes("attempts");
 }
 
-// ───── Phase A.5: reconciliation (soft delete) ─────
+// ───── Absent from phase A list / reconciliation ─────
 
-// Mark as deleted every case file present in DB within the scraped perimeter
-// but absent from the list returned by phase A. See scrapedPerimeterWhere.
-export async function reconcileDeleted(
+// DB rows in the scraped perimeter that phase A did not return in its list.
+export function absentFromPhaseAListWhere(args: Args, seen: string[]) {
+  return {
+    ...scrapedPerimeterWhere(args, !args.all),
+    caseFileNumber: { notIn: seen },
+  };
+}
+
+export async function findAbsentFromPhaseAList(
+  args: Args,
+  seen: string[],
+  deps: ScrapeDeps,
+): Promise<string[]> {
+  const targets = await deps.prisma.caseFile.findMany({
+    where: absentFromPhaseAListWhere(args, seen),
+    select: { caseFileNumber: true },
+  });
+  return targets.map(({ caseFileNumber }) => caseFileNumber);
+}
+
+export async function softDeleteCaseFiles(
+  args: Args,
+  caseFileNumbers: string[],
+  deps: ScrapeDeps,
+): Promise<void> {
+  if (caseFileNumbers.length === 0) return;
+  await deps.prisma.caseFile.updateMany({
+    where: {
+      ...scrapedPerimeterWhere(args, false),
+      caseFileNumber: { in: caseFileNumbers },
+    },
+    data: { isDeleted: true, deletedAt: new Date() },
+  });
+}
+
+// Phase A.5 with --all: dossiers absent from the full Telerecours list are
+// soft-deleted (they no longer exist in the court system for this perimeter).
+export async function reconcileAbsentWithAll(
   args: Args,
   seen: string[],
   deps: ScrapeDeps,
 ): Promise<number> {
   console.log(`\n══ Phase A.5 — réconciliation (dossiers absents marqués supprimés) ══`);
-
-  const result = await deps.prisma.caseFile.updateMany({
-    where: {
-      ...scrapedPerimeterWhere(args, !args.all),
-      caseFileNumber: { notIn: seen },
-    },
-    data: { isDeleted: true, deletedAt: new Date() },
-  });
-
-  console.log(`✓ Phase A.5 : ${result.count} dossier(s) marqué(s) supprimé(s).`);
-  return result.count;
+  const absent = await findAbsentFromPhaseAList(args, seen, deps);
+  await softDeleteCaseFiles(args, absent, deps);
+  console.log(`✓ Phase A.5 : ${absent.length} dossier(s) marqué(s) supprimé(s).`);
+  return absent.length;
 }

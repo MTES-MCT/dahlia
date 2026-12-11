@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockDeep, type DeepMockProxy } from "vitest-mock-extended";
 import type { PrismaClient } from "@prisma/client";
-import { phaseA, reconcileDeleted } from "./phase-a-list";
+import { findAbsentFromPhaseAList, phaseA, reconcileAbsentWithAll } from "./phase-a-list";
 import type { Args, ScrapeDeps } from "./pipeline";
 import { fakeTelerecoursClient } from "../test-support/fake-client";
 import { caseFileFixture, page } from "../test-support/fixtures";
@@ -187,17 +187,19 @@ describe("phaseA", () => {
   });
 });
 
-describe("reconcileDeleted", () => {
-  it("soft-deletes case files in perimeter but absent from the seen list", async () => {
+describe("findAbsentFromPhaseAList", () => {
+  it("lists case files in perimeter but absent from the seen list", async () => {
     const prisma = mockDeep<PrismaClient>();
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    prisma.caseFile.updateMany.mockResolvedValue({ count: 3 });
+    prisma.caseFile.findMany.mockResolvedValue([
+      { caseFileNumber: "X" },
+      { caseFileNumber: "Y" },
+    ] as never);
 
-    const count = await reconcileDeleted(baseArgs, ["A", "B"], makeDeps(prisma));
+    const absent = await findAbsentFromPhaseAList(baseArgs, ["A", "B"], makeDeps(prisma));
 
-    expect(count).toBe(3);
-    const where = prisma.caseFile.updateMany.mock.calls[0][0].where!;
-    expect(where).toMatchObject({
+    expect(absent).toEqual(["X", "Y"]);
+    const findWhere = prisma.caseFile.findMany.mock.calls[0]![0]!.where!;
+    expect(findWhere).toMatchObject({
       caseFileNumber: { notIn: ["A", "B"] },
       assignedToLegalEntityDivisionId: { in: [2488] },
       jurisdiction: { shortName: "TA069" },
@@ -205,36 +207,39 @@ describe("reconcileDeleted", () => {
     });
   });
 
-  it("with --all, still limits the soft-delete to the scraped jurisdiction", async () => {
+  it("still excludes closed dossiers when not using --all", async () => {
+    const prisma = mockDeep<PrismaClient>();
+    prisma.caseFile.findMany.mockResolvedValue([]);
+
+    await findAbsentFromPhaseAList({ ...baseArgs, enrich: "all" }, ["A"], makeDeps(prisma));
+
+    const findWhere = prisma.caseFile.findMany.mock.calls[0]![0]!.where!;
+    expect(findWhere).toMatchObject({
+      lastStatus: { label: { notIn: ["Terminé"] } },
+      jurisdiction: { shortName: "TA069" },
+      isDeleted: false,
+    });
+  });
+});
+
+describe("reconcileAbsentWithAll", () => {
+  it("soft-deletes absent case files when --all", async () => {
     const prisma = mockDeep<PrismaClient>();
     vi.spyOn(console, "log").mockImplementation(() => {});
+    prisma.caseFile.findMany.mockResolvedValue([{ caseFileNumber: "B" }] as never);
     prisma.caseFile.updateMany.mockResolvedValue({ count: 1 });
 
-    await reconcileDeleted(
+    const count = await reconcileAbsentWithAll(
       { ...baseArgs, all: true, jurisdiction: "TA069bis", legalEntityDivisionIds: [] },
       ["A"],
       makeDeps(prisma),
     );
 
-    const where = prisma.caseFile.updateMany.mock.calls[0][0].where!;
+    expect(count).toBe(1);
+    const where = prisma.caseFile.updateMany.mock.calls[0]![0]!.where!;
     expect(where).toEqual({
-      caseFileNumber: { notIn: ["A"] },
+      caseFileNumber: { in: ["B"] },
       jurisdiction: { shortName: "TA069bis" },
-      isDeleted: false,
-    });
-  });
-
-  it("still excludes closed dossiers even when --enrich all is set", async () => {
-    const prisma = mockDeep<PrismaClient>();
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    prisma.caseFile.updateMany.mockResolvedValue({ count: 0 });
-
-    await reconcileDeleted({ ...baseArgs, enrich: "all" }, ["A"], makeDeps(prisma));
-
-    const where = prisma.caseFile.updateMany.mock.calls[0][0].where!;
-    expect(where).toMatchObject({
-      lastStatus: { label: { notIn: ["Terminé"] } },
-      jurisdiction: { shortName: "TA069" },
       isDeleted: false,
     });
   });
