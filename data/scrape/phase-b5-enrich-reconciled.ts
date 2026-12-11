@@ -1,4 +1,4 @@
-import { describeError, sleep } from "../telerecours/http";
+import { describeError, isTelerecoursHttp4xxError, sleep } from "../telerecours/http";
 import { enrichCaseFile } from "../persistence/enrich-case-file";
 import type { Args, ScrapeDeps } from "./pipeline";
 import { softDeleteCaseFiles } from "./phase-a-list";
@@ -9,7 +9,7 @@ const DEFAULT_RATE_LIMIT_MS = 150;
 //
 // Without --all, a missing row is often closed ("Terminé") in Telerecours.
 // Enrich updates status and content; successful rows stay visible (isDeleted
-// false). Rows that cannot be enriched are soft-deleted.
+// false). Telerecours 4xx → soft-delete; 5xx / network → leave row unchanged.
 
 export async function phaseB5(
   args: Args,
@@ -45,8 +45,10 @@ export async function phaseB5(
     } catch (error) {
       console.error(`✗ Phase B.5 failed for ${caseFileNumber}: ${describeError(error)}`);
       failed++;
-      await softDeleteCaseFiles(args, [caseFileNumber], deps);
-      softDeleted++;
+      if (isTelerecoursHttp4xxError(error)) {
+        await softDeleteCaseFiles(args, [caseFileNumber], deps);
+        softDeleted++;
+      }
     }
     await sleep(rateLimitMs);
   }

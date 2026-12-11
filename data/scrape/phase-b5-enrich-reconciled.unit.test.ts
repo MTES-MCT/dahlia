@@ -62,8 +62,12 @@ describe("phaseB5", () => {
     expect(prisma.caseFile.update).not.toHaveBeenCalled();
   });
 
-  it("soft-deletes when enrichment fails", async () => {
-    vi.mocked(enrichCaseFile).mockRejectedValueOnce(new Error("not found"));
+  it("soft-deletes when enrichment fails with a Telerecours 4xx", async () => {
+    vi.mocked(enrichCaseFile).mockRejectedValueOnce(
+      new Error(
+        "GET https://administrations.telerecours.fr/api/case-file/TA069-404 failed: 404 Not Found",
+      ),
+    );
 
     const result = await phaseB5(baseArgs, ["TA069-404"], makeDeps(prisma));
 
@@ -76,5 +80,16 @@ describe("phaseB5", () => {
         data: expect.objectContaining({ isDeleted: true }),
       }),
     );
+  });
+
+  it("does not soft-delete when enrichment fails with a 5xx", async () => {
+    vi.mocked(enrichCaseFile).mockRejectedValueOnce(
+      new Error("GET https://administrations.telerecours.fr/api/case-file/TA069-001 → 503"),
+    );
+
+    const result = await phaseB5(baseArgs, ["TA069-001"], makeDeps(prisma));
+
+    expect(result).toEqual({ enriched: 0, failed: 1, softDeleted: 0 });
+    expect(prisma.caseFile.updateMany).not.toHaveBeenCalled();
   });
 });
