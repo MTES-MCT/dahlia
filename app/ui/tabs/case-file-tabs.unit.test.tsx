@@ -69,6 +69,7 @@ const pieces = [
     fileFamilyTypeLabel: "Requête",
     fileFamilyType: { label: "Requête" },
     eventCreationDate: new Date("2026-01-15T10:00:00"),
+    dahliaType: null,
   },
 ] satisfies CaseFilePiece[];
 
