@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyComedDecision,
   countComedDossiers,
+  isMinimalDaloName,
   normalizeComedSearchName,
   residualWords,
   selectComedDecisions,
@@ -53,6 +54,58 @@ describe("classifyComedDecision", () => {
 
   it("marks a rejection that only names the COMED as certain", () => {
     expect(classifyComedDecision(source("1_rejet_comed_17.12.24.pdf"))).toBe("certain");
+  });
+
+  it("marks broken or typo decision spellings on DALO pièces as probable", () => {
+    expect(
+      classifyComedDecision(
+        source("32_de_cision_dalo_du_18_septembre_2024.pdf", {
+          dahliaNameNormalized: "032 de cision dalo du 18 septembre 2024",
+        }),
+      ),
+    ).toBe("probable");
+    expect(
+      classifyComedDecision(
+        source("036_suite_descision_mediation_dalo_defavorable.pdf", {
+          dahliaNameNormalized: "036 suite descision mediation dalo defavorable",
+        }),
+      ),
+    ).toBe("probable");
+  });
+
+  it("marks DALO plus outcome vocabulary without the word decision as probable", () => {
+    expect(classifyComedDecision(source("piece_rejet_dalo_2024.pdf"))).toBe("probable");
+    expect(classifyComedDecision(source("communication_requete_dalo_rejet.pdf"))).toBeNull();
+    expect(classifyComedDecision(source("recours_gracieux_rejet_dalo.pdf"))).toBeNull();
+  });
+
+  it("marks minimal DALO names only with a decision family label", () => {
+    const minimal = "3_dalo_1150109352.pdf";
+    expect(
+      classifyComedDecision(
+        source(minimal, { dahliaNameNormalized: "003 dalo", fileTypeLabel: "Requête" }),
+      ),
+    ).toBeNull();
+    expect(
+      classifyComedDecision(
+        source(minimal, {
+          dahliaNameNormalized: "003 dalo",
+          fileTypeLabel: "Décision de la juridiction",
+        }),
+      ),
+    ).toBe("probable");
+    expect(isMinimalDaloName(normalizeComedSearchName("003 dalo", minimal))).toBe(true);
+  });
+
+  it("marks commission de médiation plus DALO as probable when not a recours or saisine", () => {
+    expect(
+      classifyComedDecision(
+        source("scan.pdf", {
+          dahliaNameNormalized: "avis commission de mediation dalo du 12 mars 2024",
+        }),
+      ),
+    ).toBe("probable");
+    expect(classifyComedDecision(source("saisine_commission_dalo.pdf"))).toBeNull();
   });
 
   it("marks short Decision DALO names as probable, including in PRQ", () => {
@@ -110,6 +163,28 @@ describe("classifyComedDecision", () => {
     expect(classifyComedDecision(source("decision_comed.pdf", { fileTypeLabel: "Décision" }))).toBe(
       "certain",
     );
+  });
+
+  it("treats decision contestee as a COMED decision candidate", () => {
+    expect(classifyComedDecision(source("decision_contestee_dalo.pdf"))).toBe("probable");
+    expect(classifyComedDecision(source("decisions_contestees_12.pdf"))).toBe("probable");
+    expect(
+      classifyComedDecision(
+        source("14_decisions_contestees_commission_dalo.pdf", {
+          fileTypeLabel: "Décision attaquée",
+        }),
+      ),
+    ).toBe("certain");
+  });
+
+  it("drops doctrine and preuve de silence labels", () => {
+    expect(classifyComedDecision(source("doctrine_dalo_mediation.pdf"))).toBeNull();
+    expect(classifyComedDecision(source("preuve_de_silence_commission_dalo.pdf"))).toBeNull();
+    expect(
+      classifyComedDecision(
+        source("decision_comed.pdf", { dahliaNameNormalized: "preuve de silence dalo" }),
+      ),
+    ).toBeNull();
   });
 
   it("drops anti-patterns, including through the DEC branch", () => {
