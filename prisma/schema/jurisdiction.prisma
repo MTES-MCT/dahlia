@@ -15,8 +15,15 @@ model Jurisdiction {
   // may share a court. Copied onto every court-scoped row as `jurisdictionCode`.
   jurisdictionCode String
 
-  caseFiles  CaseFile[]
-  userScopes UserJurisdictionScope[]
+  // Court the defense briefs ("mémoires") are addressed to. Edited by hand.
+  courtName       String @default("")
+  courtPresidency String @default("")
+  // One line per address line.
+  courtAddress    String @default("")
+
+  caseFiles   CaseFile[]
+  userScopes  UserJurisdictionScope[]
+  departments Department[]
 
   @@map("jurisdictions")
 }

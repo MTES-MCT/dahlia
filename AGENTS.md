@@ -131,7 +131,7 @@ Toute UI suit le skill `rgaa-dsfr` (`.agents/skills/rgaa-dsfr/SKILL.md`) : compo
 
 ## Modèle métier
 
-`CaseFile` (dossier, PK = `(jurisdictionCode, caseFileNumber)`) relie `Actor` (mainClaimant/mainDefender), `Urgency` (optionnelle), `Status` (lastStatus), `LegalEntityDivision`, `Hearing` → `Conclusion`. Il porte aussi des `Tag` (étiquettes applicatives, M2M via `case_file_tags`), administrés dans `/admin/tags` et jamais touchés par le scraper. Schéma complet (diagramme mermaid) dans [`docs/data-model/schema.md`](docs/data-model/schema.md), à mettre à jour manuellement lors d'un changement de schéma.
+`CaseFile` (dossier, PK = `(jurisdictionCode, caseFileNumber)`) relie `Actor` (mainClaimant/mainDefender), `Urgency` (optionnelle), `Status` (lastStatus), `LegalEntityDivision`, `Hearing` → `Conclusion`. Il porte aussi des `Tag` (étiquettes applicatives, M2M via `case_file_tags`), administrés dans `/admin/tags` et jamais touchés par le scraper. `Jurisdiction` couvre plusieurs `Department` (code INSEE en PK, un département appartient au plus à une juridiction ; la liste est insérée par la migration `jurisdiction_departments`, jamais par le scraper) et porte les coordonnées du tribunal destinataire des mémoires (`court*`), saisies dans `/admin/jurisdiction`. Schéma complet (diagramme mermaid) dans [`docs/data-model/schema.md`](docs/data-model/schema.md), à mettre à jour manuellement lors d'un changement de schéma.
 
 ## Debugging
 

@@ -138,6 +138,9 @@ describe("enrichCaseFile", () => {
       name: "",
       shortName: "TA069",
       jurisdictionCode: "TA069",
+      courtName: "",
+      courtPresidency: "",
+      courtAddress: "",
     });
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -277,6 +280,9 @@ describe("enrichCaseFile", () => {
       name: "",
       shortName: "TA069bis",
       jurisdictionCode: "TA069",
+      courtName: "",
+      courtPresidency: "",
+      courtAddress: "",
     });
     prisma.caseFileEvent.findUnique.mockResolvedValue({ id: 90001 } as never);
     prisma.fileFamilyType.upsert.mockResolvedValue({ code: "REQ", label: "Requête" } as never);

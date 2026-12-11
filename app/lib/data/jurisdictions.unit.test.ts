@@ -24,17 +24,31 @@ const mockJurisdictions = [
   { id: 2, name: "Tribunal administratif de Paris", shortName: "TA075" },
 ];
 
+const court = {
+  courtName: "Tribunal administratif de Lyon",
+  courtPresidency: "Madame la Présidente du tribunal",
+  courtAddress: "184 rue Duguesclin\n69433 Lyon Cedex 03",
+};
+
+const mockJurisdictionAdminRows = [
+  { ...mockJurisdictions[0], ...court, departments: [{ code: "01" }, { code: "69" }] },
+  { ...mockJurisdictions[1], ...court, departments: [] },
+];
+
 describe("fetchJurisdictionsTableData", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(prisma.jurisdiction.findMany).mockResolvedValue(mockJurisdictions as never);
+    vi.mocked(prisma.jurisdiction.findMany).mockResolvedValue(mockJurisdictionAdminRows as never);
     vi.mocked(prisma.jurisdiction.count).mockResolvedValue(2);
   });
 
   it("retourne les juridictions paginées avec le tri par défaut (code asc)", async () => {
     const result = await fetchJurisdictionsTableData({});
 
-    expect(result.rows).toEqual(mockJurisdictions);
+    expect(result.rows).toEqual([
+      { ...mockJurisdictions[0], ...court, departmentCodes: ["01", "69"] },
+      { ...mockJurisdictions[1], ...court, departmentCodes: [] },
+    ]);
     expect(result.totalCount).toBe(2);
     expect(result.totalPages).toBe(1);
     expect(result.currentPage).toBe(1);

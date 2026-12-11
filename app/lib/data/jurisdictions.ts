@@ -1,4 +1,4 @@
-import { Prisma, type Jurisdiction } from "@prisma/client";
+import { Prisma, type Department, type Jurisdiction } from "@prisma/client";
 import { prisma } from "@/app/lib/prisma";
 import { parseSearchQuery } from "@/app/lib/case-file-search";
 import {
@@ -18,6 +18,18 @@ import { type SortOrder } from "@/app/lib/table-sort";
 import { parseTableQueryState } from "@/app/lib/table-query-state";
 
 export type JurisdictionListRow = Pick<Jurisdiction, "id" | "name" | "shortName">;
+
+// Admin table row: list fields plus the editable memo recipient court and the
+// codes of the departments the jurisdiction covers.
+export type JurisdictionAdminRow = JurisdictionListRow &
+  Pick<Jurisdiction, "courtName" | "courtPresidency" | "courtAddress"> & {
+    departmentCodes: string[];
+  };
+
+export type DepartmentOption = Pick<Department, "code" | "name" | "jurisdictionId"> & {
+  // shortName of the jurisdiction the department is linked to, if any.
+  jurisdictionShortName: string | null;
+};
 
 function toSortOrder(sortOrder: SortOrder): Prisma.SortOrder {
   return sortOrder === "ascending" ? "asc" : "desc";
@@ -80,18 +92,26 @@ async function fetchJurisdictionsPage(
   sortBy: string,
   sortOrder: SortOrder,
   query: string | null,
-): Promise<JurisdictionListRow[]> {
-  return prisma.jurisdiction.findMany({
+): Promise<JurisdictionAdminRow[]> {
+  const rows = await prisma.jurisdiction.findMany({
     where: buildJurisdictionsWhere(query),
     select: {
       id: true,
       name: true,
       shortName: true,
+      courtName: true,
+      courtPresidency: true,
+      courtAddress: true,
+      departments: { select: { code: true }, orderBy: { code: "asc" } },
     },
     orderBy: buildJurisdictionsOrderBy(sortBy, toSortOrder(sortOrder)),
     skip: (page - 1) * pageSize,
     take: pageSize,
   });
+  return rows.map(({ departments, ...row }) => ({
+    ...row,
+    departmentCodes: departments.map((department) => department.code),
+  }));
 }
 
 async function fetchJurisdictionsCount(query: string | null): Promise<number> {
@@ -111,7 +131,24 @@ export async function fetchJurisdictionOptions(): Promise<JurisdictionListRow[]>
   });
 }
 
-export type JurisdictionsTableData = PaginatedTableData<JurisdictionListRow>;
+// All departments, for the jurisdiction edit form.
+export async function fetchDepartmentOptions(): Promise<DepartmentOption[]> {
+  const departments = await prisma.department.findMany({
+    select: {
+      code: true,
+      name: true,
+      jurisdictionId: true,
+      jurisdiction: { select: { shortName: true } },
+    },
+    orderBy: { code: "asc" },
+  });
+  return departments.map(({ jurisdiction, ...department }) => ({
+    ...department,
+    jurisdictionShortName: jurisdiction?.shortName ?? null,
+  }));
+}
+
+export type JurisdictionsTableData = PaginatedTableData<JurisdictionAdminRow>;
 
 export async function fetchJurisdictionsTableData(
   searchParams: Record<string, string | string[] | undefined>,

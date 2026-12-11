@@ -50,6 +50,15 @@ erDiagram
         string name
         string shortName UK "instance Dahlia, ex. TA069bis"
         string jurisdictionCode "tribunal Télérecours, ex. TA069"
+        string courtName "tribunal destinataire des mémoires"
+        string courtPresidency
+        string courtAddress "une ligne par ligne d'adresse"
+    }
+
+    Department {
+        string code PK "code INSEE, ex. 69, 2A, 971"
+        string name
+        int jurisdictionId FK "nullable"
     }
 
     Urgency {
@@ -276,6 +285,7 @@ erDiagram
     Jurisdiction        ||--o{ CaseFile : "scrapedFrom"
     User                ||--o{ UserJurisdictionScope : "périmètre de droit"
     Jurisdiction        ||--o{ UserJurisdictionScope : "périmètre de droit"
+    Jurisdiction        |o--o{ Department : "couvre"
     User                ||--o{ SavedSearch : "recherches sauvegardées"
     Urgency             ||--o{ CaseFile : "has urgency"
     Status              ||--o{ CaseFile : "lastStatus"
