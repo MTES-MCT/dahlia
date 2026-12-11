@@ -1,7 +1,7 @@
 // Identify "commission de médiation" (COMED) decisions from attached-file
 // metadata (name + file family), never from the file content.
 //
-// Direct port of comed-final.sql. The stored `*Normalized` columns are already
+// Rooted in comed-final.sql, extended for DALO naming typos and labels. The stored `*Normalized` columns are already
 // lowercase and unaccented (Postgres `f_unaccent`) but still contain separators;
 // `normalizeComedSearchName` does the separator rewrite the SQL CTE does, and
 // the patterns below are the same POSIX expressions. Do not "fix" the trailing
@@ -43,15 +43,43 @@ const AUTEUR_COMED = [
   "commission (du )?droit au logement opposable",
 ].map((pattern) => new RegExp(pattern));
 
-// "decicsion" is a typo that actually occurs in the data.
+// Typos and separator breaks ("De?cision" → "de cision" after normalizeComedSearchName).
 const EST_DECISION = [
-  "(^| )(decision|decisions|decicsion)( |$)",
+  "(^| )(decision|decisions|decicsion|descision|decsion|de cision)( |$)",
+  "(^| )decisions? contestees?( |$)",
   "notification (de la )?decision",
 ].map((pattern) => new RegExp(pattern));
 
+const DALO_WORD = /(^| )dalo( |$)/;
+
+// Outcome vocabulary on DALO-labelled pièces without the word "decision".
+// "notification" stays on EST_DECISION ("notification de la decision") only — on DALO
+// labels it mostly matches accusés and courriers, not COMED decisions.
+const DALO_DECISION_VOCABULARY = [
+  "(^| )(rejet|rejets|refus|avis)( |$)",
+  "(^| )(favorable|defavorable)( |$)",
+  "(^| )mediation( |$)",
+].map((pattern) => new RegExp(pattern));
+
+// Extra guards for DALO + vocabulary and commission + DALO probable branches.
+const DALO_PROBABLE_ANTI = [
+  "(^| )(communication|requete|requetes|courrier|courriers|lettre|lettres|mail|mails)( |$)",
+  "(^| )(justificatif|accuse|lrar|secretariat|secretaire|copie|copies)( |$)",
+  "(^| )(audience|audiences|referes?|refere)( |$)",
+  "accuse de reception",
+  "avis d audience",
+].map((pattern) => new RegExp(pattern));
+
+// Télérecours family labels treated like "Décision" for minimal "DALO + numbers" names only.
+const DECISION_FAMILY_LABELS = new Set([
+  "Décision",
+  "Décision attaquée",
+  "Décision de la juridiction",
+]);
+
 const EST_ACTE_ATTAQUE = [
   "(^| )(acte|actes) (attaque|attaques|litigieux)( |$)",
-  "decisions? (attaquee?s?|contestees?|litigieuses?)( |$)",
+  "decisions? (attaquee?s?|contestee?s?|litigieuses?)( |$)",
 ].map((pattern) => new RegExp(pattern));
 
 const ANTI_MOTIF = [
@@ -66,6 +94,9 @@ const ANTI_MOTIF = [
   "(^| )(courrier|courriers|lettre|echanges|message|messages|historique|correspondance)( |$)",
   "(^| )(prefet|prefete|prefecture|ddcs)( |$)",
   "(annule|annulant|annulation) ",
+  "(^| )doctrine( |$)",
+  "preuve de silence",
+  "preuve du silence",
 ].map((pattern) => new RegExp(pattern));
 
 const STRIP_AUTEUR_COMED = new RegExp(
@@ -142,6 +173,28 @@ function residualIsDecisionVocabulary(words: readonly string[]): boolean {
   return words.every((word) => DECISION_VOCABULARY.has(word));
 }
 
+function hasDaloWord(name: string): boolean {
+  return DALO_WORD.test(name);
+}
+
+function matchesDaloDecisionVocabulary(name: string): boolean {
+  if (!hasDaloWord(name) || matchesAny(name, DALO_PROBABLE_ANTI)) return false;
+  return matchesAny(name, DALO_DECISION_VOCABULARY);
+}
+
+function isDecisionFamilyLabel(fileTypeLabel: string | null): boolean {
+  return fileTypeLabel !== null && DECISION_FAMILY_LABELS.has(fileTypeLabel);
+}
+
+// "003 DALO", "DALO - 21.07.2021", etc. — only digits and function words besides DALO.
+export function isMinimalDaloName(normalizedName: string): boolean {
+  if (!hasDaloWord(normalizedName)) return false;
+  const words = normalizedName
+    .split(" ")
+    .filter((word) => word !== "" && word !== "dalo" && !/^[0-9]+$/.test(word) && word !== "pdf");
+  return words.length === 0;
+}
+
 // `null` when the file is not a COMED decision (SQL verdict "non", dropped by
 // the WHERE). "certain" when the name states both the author and the nature, or
 // states nothing but the COMED. "probable" when the Télérecours family label is
@@ -157,7 +210,18 @@ export function classifyComedDecision(source: ComedNameSource): ComedVerdict | n
 
   if (auteurComed && estDecision) return "certain";
   if (auteurComed && residualIsDecisionVocabulary(residualWords(name))) return "certain";
-  if (source.fileTypeLabel === "Décision" || estDecision || estActeAttaque) return "probable";
+  if (
+    auteurComed &&
+    hasDaloWord(name) &&
+    !matchesAny(name, DALO_PROBABLE_ANTI) &&
+    !/(^| )(convocation|composition)( |$)/.test(name)
+  ) {
+    return "probable";
+  }
+  if (estDecision || estActeAttaque) return "probable";
+  if (matchesDaloDecisionVocabulary(name)) return "probable";
+  if (isMinimalDaloName(name) && isDecisionFamilyLabel(source.fileTypeLabel)) return "probable";
+  if (source.fileTypeLabel === "Décision") return "probable";
   return null;
 }
 
