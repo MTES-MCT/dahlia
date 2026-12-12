@@ -164,9 +164,15 @@ async function loadDoneInterpretations(
   return done;
 }
 
+// Fields of a pièce needed to download it and store its interpretation.
+type InterpretedPiece = Pick<
+  ComedDecision,
+  "jurisdictionCode" | "caseFileNumber" | "encodedFileId" | "fileName"
+>;
+
 async function saveInterpretation(
   prisma: PrismaClient,
-  decision: ComedDecision,
+  decision: InterpretedPiece,
   workflowId: string,
   outcome: InterpretationOutcome,
 ): Promise<void> {
@@ -183,7 +189,7 @@ async function saveInterpretation(
 }
 
 async function interpretOne(
-  decision: ComedDecision,
+  decision: InterpretedPiece,
   telerecours: TelerecoursClient,
   shortName: string,
   documentIa: DocumentIaClient,
@@ -333,6 +339,49 @@ export async function interpretComedDecisions(
 
   stats.multipleDecisionCaseFiles = [...confirmedByCaseFile.values()].filter((n) => n > 1).length;
   return stats;
+}
+
+export type ReinterpretPieceResult = {
+  status: InterpretationOutcome["status"];
+  documentType: string | null;
+  errorMessage: string | null;
+};
+
+// Re-run DocumentIA on a single pièce, whatever its stored interpretation, then
+// copy its case file's confirmed decisions onto it (overwrite, like
+// --force-document-ia). Used by the admin button of the pièces workspace; the
+// caller is responsible for the access checks.
+export async function reinterpretPiece(
+  prisma: PrismaClient,
+  piece: InterpretedPiece,
+  deps: { documentIa: DocumentIaClient; telerecours: TelerecoursClient; shortName: string },
+): Promise<ReinterpretPieceResult> {
+  let outcome: InterpretationOutcome;
+  try {
+    outcome = await interpretOne(piece, deps.telerecours, deps.shortName, deps.documentIa);
+  } catch (error) {
+    outcome = { status: "FAILED", errorMessage: describeError(error) };
+  }
+  await saveInterpretation(prisma, piece, deps.documentIa.workflowId, outcome);
+
+  if (outcome.status === "SUCCESS") {
+    await applyComedDecisions(prisma, {
+      filter: {
+        jurisdictionCode: piece.jurisdictionCode,
+        caseFile: {
+          jurisdictionCode: piece.jurisdictionCode,
+          caseFileNumber: piece.caseFileNumber,
+        },
+      },
+      overwrite: true,
+    });
+  }
+
+  return {
+    status: outcome.status,
+    documentType: outcome.documentType ?? null,
+    errorMessage: outcome.errorMessage ?? null,
+  };
 }
 
 // The run's perimeter, narrowed to one case file.

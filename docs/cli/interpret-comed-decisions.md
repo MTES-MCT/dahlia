@@ -55,7 +55,10 @@ dossiers déjà traités. Les dossiers dont toutes les pièces sont déjà
 interprétées sont aussi mis à jour, sans appel à DocumentIA :
 
 - `attached_files.dahliaType` passe à `DECISION_COMED` pour chaque pièce
-  confirmée, et revient à `null` si une réinterprétation la classe autrement ;
+  confirmée, et à `AUTRE` pour chaque pièce que DocumentIA classe autrement
+  (y compris une ancienne `DECISION_COMED` réinterprétée ; une `REQUETE` est
+  conservée). `--apply-only` recalcule ces types à partir des interprétations
+  déjà stockées, sans appeler DocumentIA ;
 - le dossier reçoit le `numero_recours` (`comDaloNumber`), la `date_decision`
   (`comedDecisionDate`) et le `sens_decision` (`comedDecisionSens` : code
   DocumentIA traduit, un code inconnu est ignoré) de sa décision **la plus récente** (date de décision
