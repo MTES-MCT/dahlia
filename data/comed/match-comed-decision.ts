@@ -218,6 +218,14 @@ export function classifyComedDecision(source: ComedNameSource): ComedVerdict | n
   ) {
     return "probable";
   }
+  if (
+    auteurComed &&
+    /(^| )avis( |$)/.test(name) &&
+    !matchesAny(name, DALO_PROBABLE_ANTI) &&
+    !/(^| )(convocation|composition)( |$)/.test(name)
+  ) {
+    return "probable";
+  }
   if (estDecision || estActeAttaque) return "probable";
   if (matchesDaloDecisionVocabulary(name)) return "probable";
   if (isMinimalDaloName(name) && isDecisionFamilyLabel(source.fileTypeLabel)) return "probable";

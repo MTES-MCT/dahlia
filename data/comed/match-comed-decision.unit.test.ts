@@ -97,6 +97,24 @@ describe("classifyComedDecision", () => {
     expect(isMinimalDaloName(normalizeComedSearchName("003 dalo", minimal))).toBe(true);
   });
 
+  it("marks commission de médiation plus avis as probable when not anti-patterns", () => {
+    expect(
+      classifyComedDecision(
+        source("04_avis_de_la_commission_de_mediation_du_25_mai_2025_1174581269.pdf"),
+      ),
+    ).toBe("probable");
+    expect(
+      classifyComedDecision(
+        source("avis_commission_de_mediation.pdf", { fileTypeLabel: "Requête" }),
+      ),
+    ).toBe("probable");
+    expect(
+      classifyComedDecision(
+        source("avis_d_audience_commission_de_mediation.pdf", { fileTypeLabel: "Notification" }),
+      ),
+    ).toBeNull();
+  });
+
   it("marks commission de médiation plus DALO as probable when not a recours or saisine", () => {
     expect(
       classifyComedDecision(
