@@ -37,33 +37,6 @@ function parseDepartmentCodes(formData: FormData): string[] {
   return [...new Set(formData.getAll("departmentCodes").map((raw) => String(raw).trim()))];
 }
 
-type SelectedDepartment = { code: string; jurisdictionId: number | null };
-
-// Thrown inside the transaction when a selected department was claimed by
-// another jurisdiction after the pre-check, to roll the whole update back.
-class DepartmentClaimedError extends Error {}
-
-// Decides what happens when a selected department is already linked to
-// another jurisdiction. Returns an error message to reject the update, or
-// null to let the update link the departments to this jurisdiction.
-function findDepartmentConflict(
-  jurisdictionId: number,
-  selected: SelectedDepartment[],
-): string | null {
-  const departmentsInAnotherJurisdiction = selected.filter((department) => {
-    if (department.jurisdictionId !== null && department.jurisdictionId !== jurisdictionId) {
-      return true;
-    }
-    return false;
-  });
-
-  if (departmentsInAnotherJurisdiction.length === 0) return null;
-  if (departmentsInAnotherJurisdiction.length === 1) {
-    return `Le département ${departmentsInAnotherJurisdiction[0].code} est déjà assigné à une autre juridiction.`;
-  }
-  return `Les départements ${departmentsInAnotherJurisdiction.map((department) => department.code).join(", ")} sont déjà assignés à une autre juridiction.`;
-}
-
 // Admins may edit the display name, the memo recipient court and the covered
 // departments. shortName is the Telerecours code and must never be changed
 // from the UI.
@@ -79,37 +52,25 @@ export const updateJurisdictionFormAction = withAdminAction(
     if (!parsedCourt.ok) return parsedCourt;
 
     const departmentCodes = parseDepartmentCodes(formData);
-    const selected = await prisma.department.findMany({
-      where: { code: { in: departmentCodes } },
-      select: { code: true, jurisdictionId: true },
-    });
-    if (selected.length !== departmentCodes.length) {
+    const knownCount = await prisma.department.count({ where: { code: { in: departmentCodes } } });
+    if (knownCount !== departmentCodes.length) {
       return { ok: false, error: "Département invalide." };
     }
-    const conflict = findDepartmentConflict(parsedId.value, selected);
-    if (conflict) return { ok: false, error: conflict };
 
     const data = { name: parsedName.value, ...parsedCourt.value };
 
     try {
-      const jurisdictionId = parsedId.value;
-      await prisma.$transaction(async (tx) => {
-        await tx.jurisdiction.update({ where: { id: jurisdictionId }, data });
-        // The ownership filter is re-evaluated under the row lock, so a
-        // department claimed concurrently by another jurisdiction is not
-        // counted and the transaction rolls back.
-        const claimed = await tx.department.updateMany({
-          where: {
-            code: { in: departmentCodes },
-            OR: [{ jurisdictionId: null }, { jurisdictionId }],
+      // Nested writes run in a single transaction: the links are fully replaced
+      // or left untouched.
+      await prisma.jurisdiction.update({
+        where: { id: parsedId.value },
+        data: {
+          ...data,
+          departments: {
+            deleteMany: {},
+            create: departmentCodes.map((departmentCode) => ({ departmentCode })),
           },
-          data: { jurisdictionId },
-        });
-        if (claimed.count !== departmentCodes.length) throw new DepartmentClaimedError();
-        await tx.department.updateMany({
-          where: { jurisdictionId, code: { notIn: departmentCodes } },
-          data: { jurisdictionId: null },
-        });
+        },
       });
       logAdminAudit({
         actorId: admin.userId,
@@ -119,13 +80,6 @@ export const updateJurisdictionFormAction = withAdminAction(
       revalidatePath(ADMIN_JURISDICTION_PATH);
       return { ok: true };
     } catch (error) {
-      if (error instanceof DepartmentClaimedError) {
-        return {
-          ok: false,
-          error:
-            "Un département sélectionné vient d'être rattaché à une autre juridiction. Rechargez la page.",
-        };
-      }
       return {
         ok: false,
         error: describePrismaError(error, { P2025: "Juridiction introuvable." }),

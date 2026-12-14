@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { fetchJurisdictionOptions, fetchJurisdictionsTableData } from "./jurisdictions";
+import {
+  fetchDepartmentOptions,
+  fetchJurisdictionOptions,
+  fetchJurisdictionsTableData,
+} from "./jurisdictions";
 import { prisma } from "@/app/lib/prisma";
 
 vi.mock("@/app/lib/prisma", () => ({
@@ -8,6 +12,7 @@ vi.mock("@/app/lib/prisma", () => ({
       findMany: vi.fn(),
       count: vi.fn(),
     },
+    department: { findMany: vi.fn() },
   },
 }));
 
@@ -31,7 +36,11 @@ const court = {
 };
 
 const mockJurisdictionAdminRows = [
-  { ...mockJurisdictions[0], ...court, departments: [{ code: "01" }, { code: "69" }] },
+  {
+    ...mockJurisdictions[0],
+    ...court,
+    departments: [{ departmentCode: "01" }, { departmentCode: "69" }],
+  },
   { ...mockJurisdictions[1], ...court, departments: [] },
 ];
 
@@ -119,5 +128,26 @@ describe("fetchJurisdictionOptions", () => {
       select: { id: true, name: true, shortName: true },
       orderBy: { shortName: "asc" },
     });
+  });
+});
+
+describe("fetchDepartmentOptions", () => {
+  it("liste toutes les juridictions couvrant un département", async () => {
+    vi.mocked(prisma.department.findMany).mockResolvedValue([
+      { code: "01", name: "Ain", jurisdictions: [] },
+      {
+        code: "69",
+        name: "Rhône",
+        jurisdictions: [
+          { jurisdiction: { shortName: "TA069" } },
+          { jurisdiction: { shortName: "TA069bis" } },
+        ],
+      },
+    ] as never);
+
+    expect(await fetchDepartmentOptions()).toEqual([
+      { code: "01", name: "Ain", jurisdictionShortNames: [] },
+      { code: "69", name: "Rhône", jurisdictionShortNames: ["TA069", "TA069bis"] },
+    ]);
   });
 });

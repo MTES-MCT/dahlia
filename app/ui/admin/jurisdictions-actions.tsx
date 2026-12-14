@@ -30,12 +30,11 @@ const editJurisdictionModal = createModal({
 // Visible rows in the departments list box.
 const DEPARTMENTS_ROWS = 8;
 
-function departmentOptionLabel(department: DepartmentOption, jurisdictionId: number): string {
+function departmentOptionLabel(department: DepartmentOption, currentShortName: string): string {
   const label = `${department.code} — ${department.name}`;
-  // Flag departments currently linked to another jurisdiction.
-  return department.jurisdictionShortName && department.jurisdictionId !== jurisdictionId
-    ? `${label} (${department.jurisdictionShortName})`
-    : label;
+  // Flag the other jurisdictions covering the department.
+  const others = department.jurisdictionShortNames.filter((name) => name !== currentShortName);
+  return others.length > 0 ? `${label} (${others.join(", ")})` : label;
 }
 
 type JurisdictionsActionsContextValue = {
@@ -96,7 +95,7 @@ function EditJurisdictionForm({
 
       <Select
         label="Départements"
-        hint="Départements couverts par la juridiction. Maintenez Ctrl (Cmd sur Mac) pour en sélectionner plusieurs. Entre parenthèses : juridiction à laquelle le département est déjà rattaché ; retirez-le d'abord de celle-ci."
+        hint="Départements couverts par la juridiction. Maintenez Ctrl (Cmd sur Mac) pour en sélectionner plusieurs. Entre parenthèses : autres juridictions couvrant aussi le département."
         className={clsx(fr.cx("fr-mt-2w"), "max-w-md")}
         nativeSelectProps={{
           name: "departmentCodes",
@@ -107,7 +106,7 @@ function EditJurisdictionForm({
       >
         {departments.map((department) => (
           <option key={department.code} value={department.code}>
-            {departmentOptionLabel(department, jurisdiction.id)}
+            {departmentOptionLabel(department, jurisdiction.shortName)}
           </option>
         ))}
       </Select>

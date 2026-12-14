@@ -58,7 +58,11 @@ erDiagram
     Department {
         string code PK "code INSEE, ex. 69, 2A, 971"
         string name
-        int jurisdictionId FK "nullable"
+    }
+
+    JurisdictionDepartment {
+        int jurisdictionId PK, FK
+        string departmentCode PK, FK
     }
 
     Urgency {
@@ -285,7 +289,8 @@ erDiagram
     Jurisdiction        ||--o{ CaseFile : "scrapedFrom"
     User                ||--o{ UserJurisdictionScope : "périmètre de droit"
     Jurisdiction        ||--o{ UserJurisdictionScope : "périmètre de droit"
-    Jurisdiction        |o--o{ Department : "couvre"
+    Jurisdiction        ||--o{ JurisdictionDepartment : "couvre"
+    Department          ||--o{ JurisdictionDepartment : "couvert par"
     User                ||--o{ SavedSearch : "recherches sauvegardées"
     Urgency             ||--o{ CaseFile : "has urgency"
     Status              ||--o{ CaseFile : "lastStatus"
