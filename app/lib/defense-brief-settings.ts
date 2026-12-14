@@ -4,6 +4,9 @@ import type { ParseResult } from "@/app/lib/form-actions";
 // Enum values come from the label maps (type-only Prisma import) so this module
 // stays safe to import from Client Components.
 
+// Lets the department select find the settings form to check for unsaved changes.
+export const DEFENSE_BRIEF_FORM_ID = "defense-brief-settings-form";
+
 // Max lengths shared by the admin form (`maxLength`) and the Server Action.
 export const DEFENSE_BRIEF_FIELD_MAX_LENGTH = {
   prefectDesignation: 500,
@@ -114,6 +117,20 @@ export function parseDefenseBriefSettings(
       ...texts,
     },
   };
+}
+
+// Whether the form differs from the saved settings (null: never saved), once
+// cleaned up the way the Server Action does.
+export function hasUnsavedDefenseBriefSettings(
+  formData: FormData,
+  saved: Omit<DefenseBriefSettingsInput, "departmentCode"> | null,
+): boolean {
+  const fields = [
+    "prefectCivility",
+    "issuingDirection",
+    ...(Object.keys(DEFENSE_BRIEF_FIELD_MAX_LENGTH) as LimitedField[]),
+  ] as const;
+  return fields.some((field) => readText(formData, field) !== (saved?.[field] ?? ""));
 }
 
 // Lines of the prefect designation, as shown under the Marianne in the DSFR

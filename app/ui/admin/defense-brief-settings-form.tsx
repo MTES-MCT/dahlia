@@ -13,6 +13,7 @@ import { saveDefenseBriefSettingsFormAction } from "@/app/(protected)/admin/defe
 import type { DefenseBriefDepartmentDetail } from "@/app/lib/data/defense-brief-settings";
 import {
   DEFENSE_BRIEF_FIELD_MAX_LENGTH,
+  DEFENSE_BRIEF_FORM_ID,
   ISSUING_DIRECTION_LABELS,
   PREFECT_CIVILITY_LABELS,
 } from "@/app/lib/defense-brief-settings";
@@ -50,6 +51,7 @@ export function DefenseBriefSettingsForm({
     // Submitted via onSubmit rather than `action`: React resets a form after a
     // function action, which would wipe the admin's input on a server error.
     <form
+      id={DEFENSE_BRIEF_FORM_ID}
       onSubmit={(event) => {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);

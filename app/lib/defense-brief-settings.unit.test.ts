@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { designationLines, parseDefenseBriefSettings } from "./defense-brief-settings";
+import {
+  designationLines,
+  hasUnsavedDefenseBriefSettings,
+  parseDefenseBriefSettings,
+} from "./defense-brief-settings";
 
 const VALID_FIELDS: Record<string, string> = {
   departmentCode: "69",
@@ -114,5 +118,30 @@ describe("parseDefenseBriefSettings", () => {
 describe("designationLines", () => {
   it("découpe sur les sauts de ligne et retire les lignes vides", () => {
     expect(designationLines("Préfet\n\ndu Rhône ")).toEqual(["Préfet", "du Rhône"]);
+  });
+});
+
+describe("hasUnsavedDefenseBriefSettings", () => {
+  const parsed = parseDefenseBriefSettings(validForm());
+  if (!parsed.ok) throw new Error(parsed.error);
+  const saved = parsed.value;
+
+  it("ignore les espaces que le serveur retire à l'enregistrement", () => {
+    expect(hasUnsavedDefenseBriefSettings(validForm(), saved)).toBe(false);
+  });
+
+  it("détecte un champ modifié", () => {
+    const form = validForm({ directionPhone: "01 00 00 00 00" });
+    expect(hasUnsavedDefenseBriefSettings(form, saved)).toBe(true);
+  });
+
+  it("ignore l'absence du champ Autre quand il n'est pas affiché", () => {
+    const form = validForm({ issuingDirectionOther: null });
+    expect(hasUnsavedDefenseBriefSettings(form, saved)).toBe(false);
+  });
+
+  it("compare à un formulaire vide quand rien n'a été enregistré", () => {
+    expect(hasUnsavedDefenseBriefSettings(new FormData(), null)).toBe(false);
+    expect(hasUnsavedDefenseBriefSettings(validForm(), null)).toBe(true);
   });
 });
