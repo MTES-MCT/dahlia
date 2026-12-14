@@ -141,7 +141,7 @@ export function DefenseBriefSettingsForm({
             defaultValue: settings?.directionAddress,
           }}
         />
-        <div className={fr.cx("fr-grid-row", "fr-grid-row--gutters")}>
+        <div className={fr.cx("fr-grid-row", "fr-grid-row--gutters", "fr-grid-row--bottom")}>
           <div className={fr.cx("fr-col-12", "fr-col-md-6")}>
             <Input
               label="Courriel"
