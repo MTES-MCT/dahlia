@@ -32,14 +32,14 @@ function formatUpdatedAt(date: Date): string {
   });
 }
 
-// Defense brief settings of one department (admin). The recipient court is
-// shown read-only: it is edited on the jurisdiction admin page.
+// Defense brief settings of one department (admin). The recipient courts
+// are shown read-only: they are edited on the jurisdiction admin page.
 export function DefenseBriefSettingsForm({
   department,
 }: {
   department: DefenseBriefDepartmentDetail;
 }) {
-  const { settings, court } = department;
+  const { settings, courts } = department;
   const [result, formAction, isPending] = useActionState(saveDefenseBriefSettingsFormAction, null);
   const [designation, setDesignation] = useState(settings?.prefectDesignation ?? "");
   const [direction, setDirection] = useState<IssuingDirection | null>(
@@ -173,7 +173,7 @@ export function DefenseBriefSettingsForm({
           Juridiction destinataire des mémoires
         </h2>
         <p className={fr.cx("fr-text--sm")}>
-          Informations de la juridiction {court.shortName}, non modifiables ici.{" "}
+          Informations des juridictions couvrant le département, non modifiables ici.{" "}
           <Link
             href="/admin/jurisdiction"
             className={fr.cx("fr-link", "fr-icon-edit-line", "fr-link--icon-left")}
@@ -181,25 +181,36 @@ export function DefenseBriefSettingsForm({
             Modifier dans Juridiction
           </Link>
         </p>
-        <Input
-          label="Désignation du tribunal"
-          className="max-w-md"
-          disabled
-          nativeInputProps={{ value: court.courtName, readOnly: true }}
-        />
-        <Input
-          label="Désignation de la présidence du tribunal"
-          className="max-w-md"
-          disabled
-          nativeInputProps={{ value: court.courtPresidency, readOnly: true }}
-        />
-        <Input
-          label="Adresse du tribunal administratif"
-          className="max-w-md"
-          disabled
-          textArea
-          nativeTextAreaProps={{ value: court.courtAddress, readOnly: true, rows: 3 }}
-        />
+        {courts.map((court) => (
+          <fieldset key={court.shortName} className={fr.cx("fr-fieldset")}>
+            <legend className={fr.cx("fr-fieldset__legend")}>Juridiction {court.shortName}</legend>
+            <div className={fr.cx("fr-fieldset__element")}>
+              <Input
+                label="Désignation du tribunal"
+                className="max-w-md"
+                disabled
+                nativeInputProps={{ value: court.courtName, readOnly: true }}
+              />
+            </div>
+            <div className={fr.cx("fr-fieldset__element")}>
+              <Input
+                label="Désignation de la présidence du tribunal"
+                className="max-w-md"
+                disabled
+                nativeInputProps={{ value: court.courtPresidency, readOnly: true }}
+              />
+            </div>
+            <div className={fr.cx("fr-fieldset__element")}>
+              <Input
+                label="Adresse du tribunal administratif"
+                className="max-w-md"
+                disabled
+                textArea
+                nativeTextAreaProps={{ value: court.courtAddress, readOnly: true, rows: 3 }}
+              />
+            </div>
+          </fieldset>
+        ))}
       </section>
 
       <Button type="submit" disabled={isPending} iconId="fr-icon-save-line">

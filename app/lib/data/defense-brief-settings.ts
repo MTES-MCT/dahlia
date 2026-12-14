@@ -7,8 +7,8 @@ export type DefenseBriefDepartmentOption = Pick<Department, "code" | "name">;
 export type DefenseBriefDepartmentDetail = {
   code: string;
   name: string;
-  // Brief recipient court, read from the department's jurisdiction.
-  court: Pick<Jurisdiction, "shortName" | "courtName" | "courtPresidency" | "courtAddress">;
+  // Possible brief recipient courts, one per jurisdiction covering the department.
+  courts: Pick<Jurisdiction, "shortName" | "courtName" | "courtPresidency" | "courtAddress">[];
   // Null until the department settings are saved once.
   settings:
     | (Omit<DefenseBriefSettingsInput, "departmentCode"> & {
@@ -18,12 +18,12 @@ export type DefenseBriefDepartmentDetail = {
     | null;
 };
 
-// Departments that can be configured: only those covered by a jurisdiction.
+// Departments that can be configured: only those covered by at least one jurisdiction.
 export async function fetchDefenseBriefDepartmentOptions(): Promise<
   DefenseBriefDepartmentOption[]
 > {
   return prisma.department.findMany({
-    where: { jurisdictionId: { not: null } },
+    where: { jurisdictions: { some: {} } },
     select: { code: true, name: true },
     orderBy: { code: "asc" },
   });
@@ -39,8 +39,13 @@ export async function fetchDefenseBriefDepartmentDetail(
     select: {
       code: true,
       name: true,
-      jurisdiction: {
-        select: { shortName: true, courtName: true, courtPresidency: true, courtAddress: true },
+      jurisdictions: {
+        select: {
+          jurisdiction: {
+            select: { shortName: true, courtName: true, courtPresidency: true, courtAddress: true },
+          },
+        },
+        orderBy: { jurisdiction: { shortName: "asc" } },
       },
       defenseBriefSettings: {
         select: {
@@ -57,13 +62,18 @@ export async function fetchDefenseBriefDepartmentDetail(
       },
     },
   });
-  if (!department?.jurisdiction) return null;
+  if (!department || department.jurisdictions.length === 0) return null;
 
-  const { jurisdiction, defenseBriefSettings } = department;
+  const { jurisdictions, defenseBriefSettings } = department;
   let settings: DefenseBriefDepartmentDetail["settings"] = null;
   if (defenseBriefSettings) {
     const { updatedBy, ...fields } = defenseBriefSettings;
     settings = { ...fields, updatedByName: updatedBy?.name ?? null };
   }
-  return { code: department.code, name: department.name, court: jurisdiction, settings };
+  return {
+    code: department.code,
+    name: department.name,
+    courts: jurisdictions.map((link) => link.jurisdiction),
+    settings,
+  };
 }

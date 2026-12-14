@@ -10,8 +10,8 @@ import { prisma } from "@/app/lib/prisma";
 const ADMIN_DEFENSE_BRIEFS_PATH = "/admin/defense-briefs";
 
 // Creates or updates the defense brief settings of one department. Only
-// departments covered by a jurisdiction can be configured, since the brief
-// recipient court comes from that jurisdiction.
+// departments covered by at least one jurisdiction can be configured, since the
+// brief recipient court comes from a jurisdiction.
 export const saveDefenseBriefSettingsFormAction = withAdminAction(
   async (admin, _prevState: AdminMutationResult | null, formData: FormData) => {
     const parsed = parseDefenseBriefSettings(formData);
@@ -20,10 +20,10 @@ export const saveDefenseBriefSettingsFormAction = withAdminAction(
     const { departmentCode, ...settings } = parsed.value;
     const department = await prisma.department.findUnique({
       where: { code: departmentCode },
-      select: { jurisdictionId: true },
+      select: { _count: { select: { jurisdictions: true } } },
     });
     if (!department) return { ok: false, error: "Département introuvable." };
-    if (department.jurisdictionId === null) {
+    if (department._count.jurisdictions === 0) {
       return { ok: false, error: "Ce département n'est rattaché à aucune juridiction." };
     }
 

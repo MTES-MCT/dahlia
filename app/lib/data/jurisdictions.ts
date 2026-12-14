@@ -26,9 +26,9 @@ export type JurisdictionAdminRow = JurisdictionListRow &
     departmentCodes: string[];
   };
 
-export type DepartmentOption = Pick<Department, "code" | "name" | "jurisdictionId"> & {
-  // shortName of the jurisdiction the department is linked to, if any.
-  jurisdictionShortName: string | null;
+export type DepartmentOption = Pick<Department, "code" | "name"> & {
+  // shortNames of the jurisdictions covering the department.
+  jurisdictionShortNames: string[];
 };
 
 function toSortOrder(sortOrder: SortOrder): Prisma.SortOrder {
@@ -102,7 +102,7 @@ async function fetchJurisdictionsPage(
       courtName: true,
       courtPresidency: true,
       courtAddress: true,
-      departments: { select: { code: true }, orderBy: { code: "asc" } },
+      departments: { select: { departmentCode: true }, orderBy: { departmentCode: "asc" } },
     },
     orderBy: buildJurisdictionsOrderBy(sortBy, toSortOrder(sortOrder)),
     skip: (page - 1) * pageSize,
@@ -110,7 +110,7 @@ async function fetchJurisdictionsPage(
   });
   return rows.map(({ departments, ...row }) => ({
     ...row,
-    departmentCodes: departments.map((department) => department.code),
+    departmentCodes: departments.map((link) => link.departmentCode),
   }));
 }
 
@@ -137,14 +137,16 @@ export async function fetchDepartmentOptions(): Promise<DepartmentOption[]> {
     select: {
       code: true,
       name: true,
-      jurisdictionId: true,
-      jurisdiction: { select: { shortName: true } },
+      jurisdictions: {
+        select: { jurisdiction: { select: { shortName: true } } },
+        orderBy: { jurisdiction: { shortName: "asc" } },
+      },
     },
     orderBy: { code: "asc" },
   });
-  return departments.map(({ jurisdiction, ...department }) => ({
+  return departments.map(({ jurisdictions, ...department }) => ({
     ...department,
-    jurisdictionShortName: jurisdiction?.shortName ?? null,
+    jurisdictionShortNames: jurisdictions.map((link) => link.jurisdiction.shortName),
   }));
 }
 

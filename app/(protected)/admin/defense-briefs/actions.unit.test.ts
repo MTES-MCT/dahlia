@@ -57,7 +57,7 @@ describe("saveDefenseBriefSettingsFormAction", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockDepartmentFindUnique.mockResolvedValue({ jurisdictionId: 1 });
+    mockDepartmentFindUnique.mockResolvedValue({ _count: { jurisdictions: 2 } });
     mockSettingsUpsert.mockResolvedValue({ departmentCode: "69" });
   });
 
@@ -93,7 +93,7 @@ describe("saveDefenseBriefSettingsFormAction", () => {
 
   it("refuse un département non rattaché à une juridiction", async () => {
     mockAdminSession();
-    mockDepartmentFindUnique.mockResolvedValue({ jurisdictionId: null });
+    mockDepartmentFindUnique.mockResolvedValue({ _count: { jurisdictions: 0 } });
 
     expect(await saveDefenseBriefSettingsFormAction(null, buildFormData())).toEqual({
       ok: false,
@@ -109,7 +109,7 @@ describe("saveDefenseBriefSettingsFormAction", () => {
 
     expect(mockDepartmentFindUnique).toHaveBeenCalledWith({
       where: { code: "69" },
-      select: { jurisdictionId: true },
+      select: { _count: { select: { jurisdictions: true } } },
     });
     const data = { ...SETTINGS, updatedById: "admin-1" };
     expect(mockSettingsUpsert).toHaveBeenCalledWith({

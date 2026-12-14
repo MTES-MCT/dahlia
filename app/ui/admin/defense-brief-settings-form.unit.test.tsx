@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, cleanup, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, cleanup, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { DefenseBriefSettingsForm } from "./defense-brief-settings-form";
 import type { DefenseBriefDepartmentDetail } from "@/app/lib/data/defense-brief-settings";
 import { saveDefenseBriefSettingsFormAction } from "@/app/(protected)/admin/defense-briefs/actions";
@@ -30,7 +30,7 @@ const SETTINGS: NonNullable<DefenseBriefDepartmentDetail["settings"]> = {
 function department(
   settings: DefenseBriefDepartmentDetail["settings"] = SETTINGS,
 ): DefenseBriefDepartmentDetail {
-  return { code: "69", name: "Rhône", court: COURT, settings };
+  return { code: "69", name: "Rhône", courts: [COURT], settings };
 }
 
 describe("DefenseBriefSettingsForm", () => {
@@ -84,6 +84,22 @@ describe("DefenseBriefSettingsForm", () => {
     ).toBe("/admin/jurisdiction");
   });
 
+  it("affiche un groupe par juridiction couvrant le département", () => {
+    const otherCourt = { ...COURT, shortName: "TA069bis", courtName: "Autre tribunal" };
+    render(
+      <DefenseBriefSettingsForm department={{ ...department(), courts: [COURT, otherCourt] }} />,
+    );
+
+    const courtNameIn = (group: string) =>
+      (
+        within(screen.getByRole("group", { name: group })).getByLabelText(
+          "Désignation du tribunal",
+        ) as HTMLInputElement
+      ).value;
+    expect(courtNameIn("Juridiction TA069")).toBe("Tribunal administratif de Lyon");
+    expect(courtNameIn("Juridiction TA069bis")).toBe("Autre tribunal");
+  });
+
   it("indique la dernière modification quand la configuration existe", () => {
     render(<DefenseBriefSettingsForm department={department()} />);
 
@@ -93,7 +109,10 @@ describe("DefenseBriefSettingsForm", () => {
   });
 
   it("garde la saisie après une erreur serveur", async () => {
-    vi.mocked(saveDefenseBriefSettingsFormAction).mockResolvedValue({ ok: false, error: "Erreur serveur." });
+    vi.mocked(saveDefenseBriefSettingsFormAction).mockResolvedValue({
+      ok: false,
+      error: "Erreur serveur.",
+    });
     const { container } = render(<DefenseBriefSettingsForm department={department()} />);
 
     fireEvent.click(screen.getByLabelText(/^Autre/));
@@ -107,8 +126,12 @@ describe("DefenseBriefSettingsForm", () => {
 
     await waitFor(() => expect(screen.getByText("Erreur serveur.")).toBeTruthy());
     expect((screen.getByLabelText(/^Autre/) as HTMLInputElement).checked).toBe(true);
-    expect((container.querySelector('[name="issuingDirectionOther"]') as HTMLInputElement).value).toBe("DREETS");
-    expect((container.querySelector('[name="directionAddress"]') as HTMLTextAreaElement).value).toBe("1 rue Neuve");
+    expect(
+      (container.querySelector('[name="issuingDirectionOther"]') as HTMLInputElement).value,
+    ).toBe("DREETS");
+    expect(
+      (container.querySelector('[name="directionAddress"]') as HTMLTextAreaElement).value,
+    ).toBe("1 rue Neuve");
   });
 
   it("n'indique pas de dernière modification pour un département jamais configuré", () => {

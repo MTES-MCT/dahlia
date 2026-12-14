@@ -18,8 +18,8 @@ const sampleJurisdiction: JurisdictionAdminRow = {
 };
 
 const sampleDepartments: DepartmentOption[] = [
-  { code: "01", name: "Ain", jurisdictionId: 2, jurisdictionShortName: "TA069bis" },
-  { code: "69", name: "Rhône", jurisdictionId: 1, jurisdictionShortName: "TA069" },
+  { code: "01", name: "Ain", jurisdictionShortNames: ["TA069bis"] },
+  { code: "69", name: "Rhône", jurisdictionShortNames: ["TA069", "TA069bis"] },
 ];
 
 function mockDsfrModalApi() {
@@ -71,7 +71,7 @@ describe("JurisdictionRowActions", () => {
     expect(within(dialog as HTMLElement).queryByRole("button", { name: /Supprimer/ })).toBeNull();
   });
 
-  it("présélectionne les départements et signale ceux d'une autre juridiction", () => {
+  it("présélectionne les départements et signale les autres juridictions qui les couvrent", () => {
     render(
       <JurisdictionsActionsProvider departments={sampleDepartments}>
         <JurisdictionRowActions jurisdiction={sampleJurisdiction} />
@@ -81,7 +81,9 @@ describe("JurisdictionRowActions", () => {
     fireEvent.click(screen.getByRole("button", { name: /Modifier TA069/ }));
 
     const dialog = within(document.getElementById("admin-edit-jurisdiction-modal") as HTMLElement);
-    const rhone = dialog.getByRole("option", { name: "69 — Rhône" }) as HTMLOptionElement;
+    const rhone = dialog.getByRole("option", {
+      name: "69 — Rhône (TA069bis)",
+    }) as HTMLOptionElement;
     const ain = dialog.getByRole("option", { name: "01 — Ain (TA069bis)" }) as HTMLOptionElement;
     expect(rhone.selected).toBe(true);
     expect(ain.selected).toBe(false);

@@ -23,7 +23,7 @@ model Jurisdiction {
 
   caseFiles   CaseFile[]
   userScopes  UserJurisdictionScope[]
-  departments Department[]
+  departments JurisdictionDepartment[]
 
   @@map("jurisdictions")
 }

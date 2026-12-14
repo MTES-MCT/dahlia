@@ -7,16 +7,26 @@ ADD COLUMN     "courtPresidency" TEXT NOT NULL DEFAULT '';
 CREATE TABLE "departments" (
     "code" TEXT NOT NULL,
     "name" TEXT NOT NULL,
-    "jurisdictionId" INTEGER,
 
     CONSTRAINT "departments_pkey" PRIMARY KEY ("code")
 );
 
+-- CreateTable
+CREATE TABLE "jurisdiction_departments" (
+    "jurisdictionId" INTEGER NOT NULL,
+    "departmentCode" TEXT NOT NULL,
+
+    CONSTRAINT "jurisdiction_departments_pkey" PRIMARY KEY ("jurisdictionId","departmentCode")
+);
+
 -- CreateIndex
-CREATE INDEX "departments_jurisdictionId_idx" ON "departments"("jurisdictionId");
+CREATE INDEX "jurisdiction_departments_departmentCode_idx" ON "jurisdiction_departments"("departmentCode");
 
 -- AddForeignKey
-ALTER TABLE "departments" ADD CONSTRAINT "departments_jurisdictionId_fkey" FOREIGN KEY ("jurisdictionId") REFERENCES "jurisdictions"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "jurisdiction_departments" ADD CONSTRAINT "jurisdiction_departments_jurisdictionId_fkey" FOREIGN KEY ("jurisdictionId") REFERENCES "jurisdictions"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "jurisdiction_departments" ADD CONSTRAINT "jurisdiction_departments_departmentCode_fkey" FOREIGN KEY ("departmentCode") REFERENCES "departments"("code") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- Seed: French departments (INSEE codes), mainland and overseas.
 INSERT INTO "departments" ("code", "name") VALUES

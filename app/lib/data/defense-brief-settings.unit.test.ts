@@ -43,7 +43,7 @@ describe("fetchDefenseBriefDepartmentOptions", () => {
 
     expect(await fetchDefenseBriefDepartmentOptions()).toEqual([{ code: "69", name: "Rhône" }]);
     expect(mockedFindMany).toHaveBeenCalledWith({
-      where: { jurisdictionId: { not: null } },
+      where: { jurisdictions: { some: {} } },
       select: { code: true, name: true },
       orderBy: { code: "asc" },
     });
@@ -57,7 +57,7 @@ describe("fetchDefenseBriefDepartmentDetail", () => {
     mockedFindUnique.mockResolvedValue({
       code: "69",
       name: "Rhône",
-      jurisdiction: COURT,
+      jurisdictions: [{ jurisdiction: COURT }],
       defenseBriefSettings: { ...SETTINGS, updatedBy: { name: "Admin" } },
     } as never);
 
@@ -65,16 +65,28 @@ describe("fetchDefenseBriefDepartmentDetail", () => {
     expect(await fetchDefenseBriefDepartmentDetail("69")).toEqual({
       code: "69",
       name: "Rhône",
-      court: COURT,
+      courts: [COURT],
       settings: { ...settings, updatedAt, updatedByName: "Admin" },
     });
+  });
+
+  it("renvoie tous les tribunaux d'un département couvert par plusieurs juridictions", async () => {
+    const otherCourt = { ...COURT, shortName: "TA069bis" };
+    mockedFindUnique.mockResolvedValue({
+      code: "69",
+      name: "Rhône",
+      jurisdictions: [{ jurisdiction: COURT }, { jurisdiction: otherCourt }],
+      defenseBriefSettings: null,
+    } as never);
+
+    expect((await fetchDefenseBriefDepartmentDetail("69"))?.courts).toEqual([COURT, otherCourt]);
   });
 
   it("renvoie un auteur nul quand l'admin a été supprimé", async () => {
     mockedFindUnique.mockResolvedValue({
       code: "69",
       name: "Rhône",
-      jurisdiction: COURT,
+      jurisdictions: [{ jurisdiction: COURT }],
       defenseBriefSettings: { ...SETTINGS, updatedBy: null },
     } as never);
 
@@ -87,7 +99,7 @@ describe("fetchDefenseBriefDepartmentDetail", () => {
     mockedFindUnique.mockResolvedValue({
       code: "69",
       name: "Rhône",
-      jurisdiction: COURT,
+      jurisdictions: [{ jurisdiction: COURT }],
       defenseBriefSettings: null,
     } as never);
 
@@ -98,7 +110,7 @@ describe("fetchDefenseBriefDepartmentDetail", () => {
     mockedFindUnique.mockResolvedValue({
       code: "01",
       name: "Ain",
-      jurisdiction: null,
+      jurisdictions: [],
       defenseBriefSettings: null,
     } as never);
 

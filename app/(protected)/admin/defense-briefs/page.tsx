@@ -32,7 +32,7 @@ export default async function AdminDefenseBriefsPage({ searchParams }: Props) {
       <form method="get" className={fr.cx("fr-mb-4w")}>
         <Select
           label="Département"
-          hint="Seuls les départements rattachés à une juridiction sont proposés."
+          hint="Seuls les départements rattachés à au moins une juridiction sont proposés."
           className="max-w-md"
           nativeSelectProps={{ name: "department", defaultValue: department?.code ?? "" }}
         >
