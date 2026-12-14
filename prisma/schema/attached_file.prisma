@@ -12,9 +12,12 @@ model FileFamilyType {
 //   - REQUETE: the dossier's requête.
 //   - DECISION_COMED: COMED decision confirmed by DocumentIA
 //     (interpret:comed, or scrape --document-ia).
+//   - AUTRE: COMED candidate (by name) that DocumentIA classified as
+//     something else.
 enum AttachedFileDahliaType {
   REQUETE
   DECISION_COMED
+  AUTRE
 }
 
 // Pièce jointe d'un dossier. `encodedFileId` est l'identifiant opaque

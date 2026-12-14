@@ -15,6 +15,7 @@ import {
   shouldShowPieceTypeTagInSidebar,
 } from "@/app/lib/piece-display";
 import {
+  reinterpretPieceAction,
   savePieceMetadataAction,
   setPieceFavoriteAction,
 } from "@/app/(protected)/case_files/[jurisdictionCode]/[caseFileNumber]/pieces/[encodedFileId]/actions";
@@ -22,10 +23,16 @@ import { PieceViewer } from "@/app/ui/piece-viewer";
 import { CaseFileTelerecoursTitle } from "@/app/ui/case-file/case-file-telerecours-title";
 import { ExpandableText } from "@/app/ui/text/expandable-text";
 import { PIECE_COMMENT_MAX_LENGTH } from "@/app/lib/piece-comment";
+import type { PieceDahliaBadge } from "@/app/lib/piece-interpretation";
 
 const pieceEditModal = createModal({
   isOpenedByDefault: false,
   id: "piece-edit-modal",
+});
+
+const pieceInterpretationModal = createModal({
+  isOpenedByDefault: false,
+  id: "piece-interpretation-modal",
 });
 
 // One pièce as needed by the workspace. Raw editable fields are kept so labels
@@ -43,6 +50,8 @@ export type WorkspacePiece = {
   eventDate: string;
   dataUrl: string;
   viewerMimeType: string;
+  // Admin only: set when DAHLIA typed the pièce (dahliaType), null otherwise.
+  dahliaBadge?: PieceDahliaBadge | null;
 };
 
 type EditableFields = {
@@ -119,6 +128,10 @@ export function PiecesWorkspace({ caseFileKey, pieces, initialPieceId }: Props) 
   }, [initialId]);
   // Bumped on each "Modifier" click so the modal form remounts with fresh values.
   const [editGeneration, setEditGeneration] = useState(0);
+  // Pièce whose DocumentIA metadata is shown in the interpretation modal, and a
+  // counter remounting its content (fresh status) on each badge click.
+  const [interpretationPieceId, setInterpretationPieceId] = useState<string | null>(null);
+  const [interpretationGeneration, setInterpretationGeneration] = useState(0);
   const [favoriteError, setFavoriteError] = useState<string | null>(null);
   // Star toggled last: its button moves to the other group (remount), so focus
   // is restored on it after the render.
@@ -191,6 +204,14 @@ export function PiecesWorkspace({ caseFileKey, pieces, initialPieceId }: Props) 
     focusFavoriteId.current = null;
   }, [overrides]);
 
+  function openInterpretation(id: string) {
+    setInterpretationPieceId(id);
+    setInterpretationGeneration((generation) => generation + 1);
+  }
+
+  const interpretationPiece =
+    merged.find((piece) => piece.encodedFileId === interpretationPieceId) ?? null;
+
   function openEdit() {
     setEditGeneration((generation) => generation + 1);
     pieceEditModal.open();
@@ -232,6 +253,7 @@ export function PiecesWorkspace({ caseFileKey, pieces, initialPieceId }: Props) 
         onToggleOne={toggleOne}
         onToggleAll={toggleAll}
         onToggleFavorite={toggleFavorite}
+        onOpenInterpretation={openInterpretation}
         favoriteError={favoriteError}
       />
 
@@ -252,6 +274,16 @@ export function PiecesWorkspace({ caseFileKey, pieces, initialPieceId }: Props) 
           />
         )}
       </pieceEditModal.Component>
+
+      <pieceInterpretationModal.Component title="Interprétation DocumentIA" size="large">
+        {interpretationPiece && (
+          <PieceInterpretationDetails
+            key={`${interpretationPiece.encodedFileId}-${interpretationGeneration}`}
+            caseFileKey={caseFileKey}
+            piece={interpretationPiece}
+          />
+        )}
+      </pieceInterpretationModal.Component>
     </div>
   );
 }
@@ -270,6 +302,7 @@ type SidebarProps = {
   onToggleOne: (id: string) => void;
   onToggleAll: () => void;
   onToggleFavorite: (id: string) => void;
+  onOpenInterpretation: (id: string) => void;
   favoriteError: string | null;
 };
 
@@ -285,6 +318,7 @@ function PiecesSidebar({
   onToggleOne,
   onToggleAll,
   onToggleFavorite,
+  onOpenInterpretation,
   favoriteError,
 }: SidebarProps) {
   const [isPending, startTransition] = useTransition();
@@ -342,6 +376,7 @@ function PiecesSidebar({
     const id = piece.encodedFileId;
     const isCurrent = id === currentId;
     const label = pieceDisplayLabel(piece);
+    const showTypeTag = shouldShowPieceTypeTagInSidebar(piece);
     return (
       <li key={id}>
         {/* Mockup highlight: blue tint + 3px left bar on the shown pièce,
@@ -372,48 +407,79 @@ function PiecesSidebar({
               <span className="fr-sr-only">Sélectionner {label}</span>
             </label>
           </div>
-          <button
-            type="button"
-            onClick={() => onSelectPiece(id)}
-            aria-current={isCurrent ? "true" : undefined}
-            className={clsx(
-              "flex-1",
-              "min-w-0",
-              "border-none",
-              "p-0",
-              "cursor-pointer",
-              "bg-transparent",
-              "text-inherit",
-              "text-left",
-            )}
-          >
-            <span
+          {/* The select button stretches over the whole column (::after), so the
+              type tag row below stays clickable without nesting the admin badge
+              button inside it. */}
+          <div className={clsx("relative", "flex-1", "min-w-0")}>
+            <button
+              type="button"
+              onClick={() => onSelectPiece(id)}
+              aria-current={isCurrent ? "true" : undefined}
               className={clsx(
-                fr.cx("fr-text--sm", "fr-mb-0"),
                 "block",
-                "wrap-anywhere",
-                "font-medium",
+                "w-full",
+                "border-none",
+                "p-0",
+                "cursor-pointer",
+                "bg-transparent",
+                "text-inherit",
+                "text-left",
+                "after:absolute",
+                "after:inset-0",
+                "after:content-['']",
               )}
             >
-              {label}
-            </span>
-            {piece.eventDate && (
               <span
                 className={clsx(
-                  fr.cx("fr-text--xs", "fr-mb-0"),
+                  fr.cx("fr-text--sm", "fr-mb-0"),
                   "block",
-                  "text-(--text-mention-grey)",
+                  "wrap-anywhere",
+                  "font-medium",
                 )}
               >
-                {piece.eventDate}
+                {label}
               </span>
+              {piece.eventDate && (
+                <span
+                  className={clsx(
+                    fr.cx("fr-text--xs", "fr-mb-0"),
+                    "block",
+                    "text-(--text-mention-grey)",
+                  )}
+                >
+                  {piece.eventDate}
+                </span>
+              )}
+            </button>
+            {(showTypeTag || piece.dahliaBadge) && (
+              // Above the stretched button; clicks outside the badge fall through to it.
+              <div
+                className={clsx(
+                  "pointer-events-none",
+                  "relative",
+                  "z-1",
+                  "flex",
+                  "flex-wrap",
+                  "items-center",
+                  "gap-1",
+                  fr.cx("fr-mt-1v"),
+                )}
+              >
+                {showTypeTag && (
+                  <span className={fr.cx("fr-tag", "fr-tag--sm", "fr-mb-0")}>
+                    {piece.typeLabel}
+                  </span>
+                )}
+                {piece.dahliaBadge && (
+                  <DahliaBadgeButton
+                    badge={piece.dahliaBadge}
+                    label={label}
+                    onOpen={() => onOpenInterpretation(id)}
+                  />
+                )}
+              </div>
             )}
-            {shouldShowPieceTypeTagInSidebar(piece) && (
-              <span className={clsx(fr.cx("fr-tag", "fr-tag--sm"), fr.cx("fr-mt-1v"))}>
-                {piece.typeLabel}
-              </span>
-            )}
-          </button>
+          </div>
           <FavoriteButton piece={piece} label={label} onToggle={() => onToggleFavorite(id)} />
         </div>
       </li>
@@ -526,6 +592,40 @@ function PiecesSidebar({
         </div>
       </nav>
     </div>
+  );
+}
+
+type DahliaBadgeButtonProps = {
+  badge: PieceDahliaBadge;
+  label: string;
+  onOpen: () => void;
+};
+
+// Admin badge of a pièce typed by DAHLIA: green "comed" for a COMED decision,
+// orange "autre" otherwise. Opens the DocumentIA interpretation modal (DSFR
+// buttonProps, so focus returns here when the modal closes).
+function DahliaBadgeButton({ badge, label, onOpen }: DahliaBadgeButtonProps) {
+  return (
+    <button
+      type="button"
+      {...pieceInterpretationModal.buttonProps}
+      onClick={onOpen}
+      className={clsx(
+        fr.cx(
+          "fr-badge",
+          "fr-badge--sm",
+          "fr-badge--no-icon",
+          badge.kind === "comed" ? "fr-badge--green-emeraude" : "fr-badge--orange-terre-battue",
+        ),
+        "pointer-events-auto",
+        "cursor-pointer",
+        "border-0",
+        "hover:underline",
+      )}
+    >
+      {badge.kind}
+      <span className="fr-sr-only"> : voir l&apos;interprétation DocumentIA de {label}</span>
+    </button>
   );
 }
 
@@ -701,6 +801,91 @@ function PieceComment({ comment }: { comment: string | undefined }) {
         <p className={fr.cx("fr-mb-0")}>Aucun commentaire</p>
       )}
     </div>
+  );
+}
+
+type InterpretationDetailsProps = {
+  caseFileKey: CaseFileKey;
+  piece: MergedPiece;
+};
+
+type ReinterpretStatus =
+  | { kind: "idle" }
+  | { kind: "success"; documentType: string | null }
+  | { kind: "error"; error: string };
+
+// Content of the interpretation modal: DocumentIA extracted metadata as
+// "champ = valeur" lines, and a button re-running the interpretation. The
+// action revalidates the page, so the fields refresh in place.
+function PieceInterpretationDetails({ caseFileKey, piece }: InterpretationDetailsProps) {
+  const [isPending, startTransition] = useTransition();
+  const [status, setStatus] = useState<ReinterpretStatus>({ kind: "idle" });
+  const fields = piece.dahliaBadge?.fields ?? [];
+
+  function handleReinterpret() {
+    setStatus({ kind: "idle" });
+    startTransition(async () => {
+      const result = await reinterpretPieceAction(caseFileKey, piece.encodedFileId);
+      setStatus(
+        result.ok
+          ? { kind: "success", documentType: result.documentType }
+          : { kind: "error", error: result.error },
+      );
+    });
+  }
+
+  return (
+    <>
+      <p className={clsx(fr.cx("fr-text--sm"), "wrap-anywhere")}>
+        Pièce : <b>{pieceDisplayLabel(piece)}</b>
+      </p>
+
+      {!piece.dahliaBadge ? (
+        <p className={fr.cx("fr-text--sm")}>La pièce n&apos;est plus typée par DAHLIA.</p>
+      ) : fields.length === 0 ? (
+        <p className={fr.cx("fr-text--sm")}>Aucune métadonnée extraite par DocumentIA.</p>
+      ) : (
+        <ul className={clsx(fr.cx("fr-raw-list"), "flex", "flex-col", "gap-1")}>
+          {fields.map(({ field, value }) => (
+            <li key={field} className="wrap-anywhere">
+              <code>{field}</code> = {value}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className={clsx("flex", "justify-end", fr.cx("fr-mt-3w"))}>
+        <Button
+          type="button"
+          priority="secondary"
+          iconId="fr-icon-refresh-line"
+          onClick={handleReinterpret}
+          disabled={isPending}
+        >
+          {isPending ? "Interprétation en cours…" : "Relancer l'interprétation DocumentIA"}
+        </Button>
+      </div>
+
+      <div role="status" className={fr.cx("fr-mt-2w")}>
+        {status.kind === "success" && (
+          <Alert
+            severity="success"
+            small
+            description={`Interprétation relancée${
+              status.documentType ? ` : type « ${status.documentType} »` : ""
+            }.`}
+          />
+        )}
+      </div>
+      {status.kind === "error" && (
+        <Alert
+          className={fr.cx("fr-mt-2w")}
+          severity="error"
+          small
+          description={`Échec de la relance : ${status.error}`}
+        />
+      )}
+    </>
   );
 }
 

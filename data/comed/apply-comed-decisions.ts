@@ -28,10 +28,10 @@ export interface ApplyComedStats {
   // Case files written (or that would be, in dry-run).
   caseFilesUpdated: number;
   fields: { comDaloNumber: number; comedDecisionDate: number; comedDecisionSens: number };
-  // Pièces typed DECISION_COMED, and pièces whose DECISION_COMED type was
-  // withdrawn after a re-interpretation (or that would be, in dry-run).
+  // Pièces typed DECISION_COMED, and pièces typed AUTRE because DocumentIA
+  // classified them as something else (or that would be, in dry-run).
   piecesTyped: number;
-  piecesUntyped: number;
+  piecesTypedAutre: number;
 }
 
 export function emptyApplyComedStats(): ApplyComedStats {
@@ -40,7 +40,7 @@ export function emptyApplyComedStats(): ApplyComedStats {
     caseFilesUpdated: 0,
     fields: { comDaloNumber: 0, comedDecisionDate: 0, comedDecisionSens: 0 },
     piecesTyped: 0,
-    piecesUntyped: 0,
+    piecesTypedAutre: 0,
   };
 }
 
@@ -52,7 +52,7 @@ export function addApplyComedStats(total: ApplyComedStats, part: ApplyComedStats
   total.fields.comedDecisionDate += part.fields.comedDecisionDate;
   total.fields.comedDecisionSens += part.fields.comedDecisionSens;
   total.piecesTyped += part.piecesTyped;
-  total.piecesUntyped += part.piecesUntyped;
+  total.piecesTypedAutre += part.piecesTypedAutre;
 }
 
 export interface ComedCaseFileState {
@@ -222,7 +222,7 @@ export async function applyComedDecisions(
     caseFilesUpdated: 0,
     fields: { comDaloNumber: 0, comedDecisionDate: 0, comedDecisionSens: 0 },
     piecesTyped: 0,
-    piecesUntyped: 0,
+    piecesTypedAutre: 0,
   };
 
   // ── Pièce type ──
@@ -231,14 +231,16 @@ export async function applyComedDecisions(
     interpretation: CONFIRMED_COMED,
     OR: [{ dahliaType: null }, { dahliaType: { not: "DECISION_COMED" } }],
   };
-  const toUntype: Prisma.AttachedFileWhereInput = {
+  // Not a COMED decision for DocumentIA: AUTRE, also withdrawing a previous
+  // DECISION_COMED. A type DocumentIA did not set (REQUETE) is kept.
+  const toAutre: Prisma.AttachedFileWhereInput = {
     ...scope,
-    dahliaType: "DECISION_COMED",
     interpretation: NOT_COMED,
+    OR: [{ dahliaType: null }, { dahliaType: "DECISION_COMED" }],
   };
   if (dryRun) {
     stats.piecesTyped = await prisma.attachedFile.count({ where: toType });
-    stats.piecesUntyped = await prisma.attachedFile.count({ where: toUntype });
+    stats.piecesTypedAutre = await prisma.attachedFile.count({ where: toAutre });
   } else {
     const now = new Date();
     stats.piecesTyped = (
@@ -247,10 +249,10 @@ export async function applyComedDecisions(
         data: { dahliaType: "DECISION_COMED", updatedAt: now },
       })
     ).count;
-    stats.piecesUntyped = (
+    stats.piecesTypedAutre = (
       await prisma.attachedFile.updateMany({
-        where: toUntype,
-        data: { dahliaType: null, updatedAt: now },
+        where: toAutre,
+        data: { dahliaType: "AUTRE", updatedAt: now },
       })
     ).count;
   }
@@ -351,6 +353,8 @@ export function logApplyComedStats(stats: ApplyComedStats, dryRun = false): void
       `sens COMED : ${stats.fields.comedDecisionSens})`,
   );
   console.log(`  - pièces typées « décision COMED » : ${stats.piecesTyped}`);
-  console.log(`  - pièces dont le type « décision COMED » est retiré : ${stats.piecesUntyped}`);
+  console.log(
+    `  - pièces typées « autre » (non COMED pour DocumentIA) : ${stats.piecesTypedAutre}`,
+  );
   console.log("--------------------------------------------------");
 }

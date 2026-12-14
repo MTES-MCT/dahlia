@@ -26,9 +26,23 @@ const PIECES_LIST_SELECT = {
   fileFamilyTypeLabel: true,
   fileFamilyType: { select: { label: true } },
   eventCreationDate: true,
+  dahliaType: true,
 } satisfies Prisma.AttachedFileSelect;
 
-type AttachedFileListRow = Prisma.AttachedFileGetPayload<{ select: typeof PIECES_LIST_SELECT }>;
+// Admin view: also the DocumentIA extracted metadata, shown behind the
+// dahliaType badge. Never loaded for other users.
+const PIECES_LIST_ADMIN_SELECT = {
+  ...PIECES_LIST_SELECT,
+  interpretation: { select: { metadata: true } },
+} satisfies Prisma.AttachedFileSelect;
+
+type AttachedFileListRow = Prisma.AttachedFileGetPayload<{ select: typeof PIECES_LIST_SELECT }> &
+  Partial<
+    Pick<
+      Prisma.AttachedFileGetPayload<{ select: typeof PIECES_LIST_ADMIN_SELECT }>,
+      "interpretation"
+    >
+  >;
 
 function pieceNameSearchWordFilter(word: string): Prisma.AttachedFileWhereInput {
   return {
@@ -117,6 +131,7 @@ export async function fetchCaseFilePiecesFiltered(
   sortBy: string,
   sortOrder: SortOrder,
   query: string | null,
+  options: { withInterpretation?: boolean } = {},
 ): Promise<CaseFilePiece[]> {
   const where = {
     ...buildPiecesWhere(key, query),
@@ -124,7 +139,7 @@ export async function fetchCaseFilePiecesFiltered(
   };
   return prisma.attachedFile.findMany({
     where,
-    select: PIECES_LIST_SELECT,
+    select: options.withInterpretation ? PIECES_LIST_ADMIN_SELECT : PIECES_LIST_SELECT,
     orderBy: buildPiecesOrderBy(sortBy, toSortOrder(sortOrder)),
   });
 }
