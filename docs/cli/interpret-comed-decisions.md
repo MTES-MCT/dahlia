@@ -100,3 +100,7 @@ Variables d'environnement : `DOCUMENT_IA_URL`, `DOCUMENT_IA_API_KEY` (et,
 optionnelles, `DOCUMENT_IA_WORKFLOW_ID`, `DOCUMENT_IA_POLL_INTERVAL_MS`,
 `DOCUMENT_IA_TIMEOUT_MS`), cf. `.env.example`. Les identifiants Télérecours de
 chaque juridiction (`<JURIDICTION>_TELERECOURS_*`) sont aussi nécessaires.
+
+Si DocumentIA répond 502, l'appel (envoi ou suivi) est retenté jusqu'à 4 fois sur
+30 s (2, 4, 8 puis 16 s). Au-delà, la pièce passe en `FAILED` et sera réessayée au
+prochain lancement.

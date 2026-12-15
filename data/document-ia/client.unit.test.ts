@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createDocumentIaClient,
   documentIaConfigFromEnv,
@@ -156,5 +156,70 @@ describe("createDocumentIaClient", () => {
       status: "FAILED",
       errorMessage: expect.stringMatching(/Timeout/),
     });
+  });
+});
+
+describe("createDocumentIaClient on HTTP 502", () => {
+  const badGateway = () => new Response("<!DOCTYPE html>", { status: 502 });
+  const success = () => jsonResponse({ id: "exec-1", status: "SUCCESS", data: { result: {} } });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("sends the file again when starting the workflow returns a 502", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(badGateway())
+      .mockResolvedValueOnce(jsonResponse({ data: { execution_id: "exec-1" } }))
+      .mockResolvedValueOnce(success());
+
+    const execution = createDocumentIaClient(config, fetchImpl).interpret(file, {
+      documentTypes: ["decision_comed"],
+    });
+    const assertion = expect(execution).resolves.toMatchObject({ status: "SUCCESS" });
+    await vi.runAllTimersAsync();
+    await assertion;
+
+    expect((fetchImpl.mock.calls[1]![1]?.body as FormData).get("file")).toBeInstanceOf(Blob);
+  });
+
+  it("resumes polling the same execution after a 502, without sending the file again", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ data: { execution_id: "exec-1" } }))
+      .mockResolvedValueOnce(badGateway())
+      .mockResolvedValueOnce(success());
+
+    const execution = createDocumentIaClient(config, fetchImpl).interpret(file, {
+      documentTypes: ["decision_comed"],
+    });
+    const assertion = expect(execution).resolves.toMatchObject({ executionId: "exec-1" });
+    await vi.runAllTimersAsync();
+    await assertion;
+
+    const posts = fetchImpl.mock.calls.filter(([, init]) => init?.method === "POST");
+    expect(posts).toHaveLength(1);
+  });
+
+  it("gives up after 5 attempts spread over 30 seconds", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () => badGateway());
+    const startedAt = Date.now();
+
+    const execution = createDocumentIaClient(config, fetchImpl).interpret(file, {
+      documentTypes: ["decision_comed"],
+    });
+    const assertion = expect(execution).rejects.toThrow(/502/);
+    await vi.runAllTimersAsync();
+    await assertion;
+
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
+    expect(Date.now() - startedAt).toBe(30_000);
   });
 });
