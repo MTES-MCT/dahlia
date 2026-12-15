@@ -1,19 +1,19 @@
 {
   "jobs": [
     {
-      "command": "5 0 * * * pnpm scrape:telerecours -- --jurisdiction TA034 --classify --update-piece-name --document-ia",
+      "command": "5 0 * * * pnpm scrape:telerecours -- --jurisdiction TA069 --classify --update-piece-name --document-ia",
       "size": "XL"
     },
     {
-      "command": "5 4 * * * pnpm scrape:telerecours -- --jurisdiction TA093 --classify --update-piece-name",
+      "command": "5 3 * * * pnpm scrape:telerecours -- --jurisdiction TA069bis --classify --update-piece-name --document-ia",
       "size": "XL"
     },
     {
-      "command": "5 5 * * * pnpm scrape:telerecours -- --jurisdiction TA069 --classify --update-piece-name",
+      "command": "5 5 * * * pnpm scrape:telerecours -- --jurisdiction TA034 --classify --update-piece-name --document-ia",
       "size": "XL"
     },
     {
-      "command": "5 6 * * * pnpm scrape:telerecours -- --jurisdiction TA069bis --classify --update-piece-name",
+      "command": "5 6 * * * pnpm scrape:telerecours -- --jurisdiction TA093 --classify --update-piece-name",
       "size": "XL"
     }
   ]
