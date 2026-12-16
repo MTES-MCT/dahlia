@@ -134,6 +134,54 @@ describe("DefenseBriefSettingsForm", () => {
     ).toBe("1 rue Neuve");
   });
 
+  it("place l'alerte en haut du formulaire et lui donne le focus", async () => {
+    vi.mocked(saveDefenseBriefSettingsFormAction).mockResolvedValue({ ok: true });
+    const { container } = render(<DefenseBriefSettingsForm department={department()} />);
+
+    fireEvent.submit(container.querySelector("form")!);
+
+    const alert = await screen.findByRole("status");
+    expect(alert.textContent).toBe("Configuration enregistrée.");
+    const firstSection = container.querySelector("section")!;
+    expect(
+      alert.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(document.activeElement?.contains(alert)).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("retire le succès à la modification suivante et le réaffiche après un nouvel enregistrement", async () => {
+    vi.mocked(saveDefenseBriefSettingsFormAction).mockImplementation(async () => ({ ok: true }));
+    const { container } = render(<DefenseBriefSettingsForm department={department()} />);
+    const form = container.querySelector("form")!;
+
+    fireEvent.submit(form);
+    await screen.findByRole("status");
+    fireEvent.change(container.querySelector('[name="directionPhone"]')!, {
+      target: { value: "01 02 03 04 05" },
+    });
+    expect(screen.queryByRole("status")).toBeNull();
+
+    fireEvent.submit(form);
+    expect(await screen.findByRole("status")).toBeTruthy();
+  });
+
+  it("garde l'erreur affichée pendant la correction", async () => {
+    vi.mocked(saveDefenseBriefSettingsFormAction).mockResolvedValue({
+      ok: false,
+      error: "Erreur serveur.",
+    });
+    const { container } = render(<DefenseBriefSettingsForm department={department()} />);
+
+    fireEvent.submit(container.querySelector("form")!);
+    await screen.findByRole("alert");
+    fireEvent.change(container.querySelector('[name="directionPhone"]')!, {
+      target: { value: "01 02 03 04 05" },
+    });
+
+    expect(screen.getByRole("alert").textContent).toBe("Erreur serveur.");
+  });
+
   it("n'indique pas de dernière modification pour un département jamais configuré", () => {
     render(<DefenseBriefSettingsForm department={department(null)} />);
 

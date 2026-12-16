@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import type { IssuingDirection } from "@prisma/client";
@@ -46,6 +46,14 @@ export function DefenseBriefSettingsForm({
   const [direction, setDirection] = useState<IssuingDirection | null>(
     settings?.issuingDirection ?? null,
   );
+  // Result whose success message no longer holds because a field changed since.
+  const [outdatedResult, setOutdatedResult] = useState(result);
+  const alertRef = useRef<HTMLDivElement>(null);
+
+  // The submit button sits far below the alert: bring the admin to the message.
+  useEffect(() => {
+    if (result) alertRef.current?.focus();
+  }, [result]);
 
   return (
     // Submitted via onSubmit rather than `action`: React resets a form after a
@@ -57,8 +65,20 @@ export function DefenseBriefSettingsForm({
         const formData = new FormData(event.currentTarget);
         startTransition(() => formAction(formData));
       }}
+      onChange={() => setOutdatedResult(result)}
     >
       <input type="hidden" name="departmentCode" value={department.code} />
+
+      {/* An error stays while the admin fixes it; a success goes on the next edit. */}
+      {result && !(result.ok && result === outdatedResult) && (
+        <div ref={alertRef} tabIndex={-1} className={fr.cx("fr-mb-3w")}>
+          {result.ok ? (
+            <Alert severity="success" small description="Configuration enregistrée." />
+          ) : (
+            <Alert severity="error" small description={result.error} />
+          )}
+        </div>
+      )}
 
       <section className={SECTION_CLASS} aria-labelledby="h-brief-department">
         <h2 id="h-brief-department" className={fr.cx("fr-h5")}>
@@ -218,17 +238,6 @@ export function DefenseBriefSettingsForm({
       <Button type="submit" disabled={isPending} iconId="fr-icon-save-line">
         {isPending ? "Enregistrement…" : "Enregistrer la configuration"}
       </Button>
-
-      <div aria-live="polite" className={fr.cx("fr-mt-2w")}>
-        {result?.ok && (
-          <Alert
-            severity="success"
-            small
-            description="Configuration enregistrée : elle s’appliquera aux prochains mémoires générés."
-          />
-        )}
-        {result && !result.ok && <Alert severity="error" small description={result.error} />}
-      </div>
 
       {settings && (
         <p className={fr.cx("fr-text--sm", "fr-mt-2w")}>
