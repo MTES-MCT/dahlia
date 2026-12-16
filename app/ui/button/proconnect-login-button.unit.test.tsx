@@ -34,6 +34,7 @@ describe("ProConnectLoginButton", () => {
     expect(mockSocial).toHaveBeenCalledWith({
       provider: "proconnect",
       callbackURL: "/case_files",
+      errorCallbackURL: "/connexion",
     });
   });
 });
