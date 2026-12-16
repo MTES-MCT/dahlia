@@ -40,6 +40,9 @@ describe("phaseA", () => {
       name: "",
       shortName: "TA069",
       jurisdictionCode: "TA069",
+      courtName: "",
+      courtPresidency: "",
+      courtAddress: "",
     });
     // Silence the script's progress logs during tests.
     vi.spyOn(console, "log").mockImplementation(() => {});
@@ -67,6 +70,9 @@ describe("phaseA", () => {
       name: "",
       shortName: "TA075",
       jurisdictionCode: "TA075",
+      courtName: "",
+      courtPresidency: "",
+      courtAddress: "",
     });
     const client = fakeTelerecoursClient({
       getCaseFiles: vi

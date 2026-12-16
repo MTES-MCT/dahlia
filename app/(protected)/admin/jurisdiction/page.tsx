@@ -1,8 +1,9 @@
 import { fr } from "@codegouvfr/react-dsfr";
 import type { Metadata } from "next";
 import {
+  fetchDepartmentOptions,
   fetchJurisdictionsTableData,
-  type JurisdictionListRow,
+  type JurisdictionAdminRow,
 } from "@/app/lib/data/jurisdictions";
 import { buildTableSearchContext } from "@/app/lib/table-search-context";
 import { JURISDICTIONS_FACET_KEYS, JURISDICTIONS_PARAMS } from "@/app/lib/jurisdictions-table";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   title: "Juridiction - Administration",
 };
 
-function jurisdictionsColumns(): DataTableColumn<JurisdictionListRow>[] {
+function jurisdictionsColumns(): DataTableColumn<JurisdictionAdminRow>[] {
   return [
     {
       key: "shortName",
@@ -34,6 +35,11 @@ function jurisdictionsColumns(): DataTableColumn<JurisdictionListRow>[] {
       render: (jurisdiction) => jurisdiction.name || "—",
     },
     {
+      key: "departments",
+      label: "Départements",
+      render: (jurisdiction) => jurisdiction.departmentCodes.join(", ") || "—",
+    },
+    {
       key: "actions",
       label: "Actions",
       width: "6rem",
@@ -48,7 +54,10 @@ type Props = {
 
 export default async function AdminJurisdictionPage({ searchParams }: Props) {
   const resolvedSearchParams = await searchParams;
-  const table = await fetchJurisdictionsTableData(resolvedSearchParams);
+  const [table, departments] = await Promise.all([
+    fetchJurisdictionsTableData(resolvedSearchParams),
+    fetchDepartmentOptions(),
+  ]);
   const search = buildTableSearchContext(
     resolvedSearchParams,
     JURISDICTIONS_PARAMS,
@@ -56,7 +65,7 @@ export default async function AdminJurisdictionPage({ searchParams }: Props) {
   );
 
   return (
-    <JurisdictionsActionsProvider>
+    <JurisdictionsActionsProvider departments={departments}>
       <h1 className={fr.cx("fr-h2", "fr-mb-2w")}>Juridiction</h1>
 
       <DataTable
