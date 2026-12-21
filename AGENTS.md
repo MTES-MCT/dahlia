@@ -8,7 +8,7 @@ Webapp beta.gouv.fr d'aide au traitement des contentieux du droit au logement et
 - **TypeScript** strict, alias `@/*` → racine du repo
 - **Prisma 7** + Postgres via driver adapter `@prisma/adapter-pg` (`pg`)
 - **DSFR** via `@codegouvfr/react-dsfr` (Système de Design de l'État) + Tailwind v4
-- **pnpm** (Node 24, cf. `.tools-version`), **Vitest** (jsdom)
+- **pnpm** (Node 26, cf. `engines` dans `package.json` pour Scalingo et `.tools-version` pour la CI), **Vitest** (jsdom)
 
 ## Commandes
 
