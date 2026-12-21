@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1188.0",
-    "@codegouvfr/react-dsfr": "^1.36.0",
+    "@codegouvfr/react-dsfr": "^1.36.2",
     "@faker-js/faker": "^10.6.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
