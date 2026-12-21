@@ -30,7 +30,7 @@ describe("TablePaginationFooter", () => {
   it("affiche la pagination et construit les liens via getPageLinkProps", () => {
     render(<TablePaginationFooter {...baseProps} totalPages={3} />);
 
-    const page2Link = screen.getByRole("link", { name: "2" });
+    const page2Link = screen.getByRole("link", { name: "Page 2" });
     expect(page2Link.getAttribute("href")).toBe("?page=2");
   });
 
