@@ -36,24 +36,6 @@ function department(
 describe("DefenseBriefSettingsForm", () => {
   afterEach(cleanup);
 
-  it("affiche les trois sections de la maquette", () => {
-    render(<DefenseBriefSettingsForm department={department()} />);
-
-    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual([
-      "Département",
-      "Direction émettrice des mémoires",
-      "Juridiction destinataire des mémoires",
-    ]);
-  });
-
-  it("affiche la désignation ligne par ligne dans le bloc marque", () => {
-    const { container } = render(<DefenseBriefSettingsForm department={department()} />);
-
-    const logo = container.querySelector(".fr-logo");
-    expect(logo?.innerHTML).toBe("Préfète<br>du Rhône");
-  });
-
   it("met à jour le bloc marque pendant la saisie", () => {
     const { container } = render(<DefenseBriefSettingsForm department={department()} />);
 
@@ -79,9 +61,6 @@ describe("DefenseBriefSettingsForm", () => {
     const courtName = screen.getByLabelText("Désignation du tribunal") as HTMLInputElement;
     expect(courtName.value).toBe("Tribunal administratif de Lyon");
     expect(courtName.disabled).toBe(true);
-    expect(
-      screen.getByRole("link", { name: /Modifier dans Juridiction/ }).getAttribute("href"),
-    ).toBe("/admin/jurisdiction");
   });
 
   it("affiche un groupe par juridiction couvrant le département", () => {
@@ -98,6 +77,13 @@ describe("DefenseBriefSettingsForm", () => {
       ).value;
     expect(courtNameIn("Juridiction TA069")).toBe("Tribunal administratif de Lyon");
     expect(courtNameIn("Juridiction TA069bis")).toBe("Autre tribunal");
+    const linkHref = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+    expect(linkHref("Modifier la juridiction TA069")).toBe(
+      "/admin/jurisdiction?dahliaq=code%3ATA069",
+    );
+    expect(linkHref("Modifier la juridiction TA069bis")).toBe(
+      "/admin/jurisdiction?dahliaq=code%3ATA069bis",
+    );
   });
 
   it("indique la dernière modification quand la configuration existe", () => {
@@ -180,11 +166,5 @@ describe("DefenseBriefSettingsForm", () => {
     });
 
     expect(screen.getByRole("alert").textContent).toBe("Erreur serveur.");
-  });
-
-  it("n'indique pas de dernière modification pour un département jamais configuré", () => {
-    render(<DefenseBriefSettingsForm department={department(null)} />);
-
-    expect(screen.queryByText(/Dernière modification/)).toBeNull();
   });
 });

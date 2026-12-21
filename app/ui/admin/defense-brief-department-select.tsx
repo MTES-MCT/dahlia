@@ -45,7 +45,6 @@ export function DefenseBriefDepartmentSelect({
   return (
     <Select
       label="Département"
-      hint="Seuls les départements rattachés à au moins une juridiction sont proposés. La configuration s’affiche dès la sélection."
       className="max-w-md"
       nativeSelectProps={{
         value: selectedCode,

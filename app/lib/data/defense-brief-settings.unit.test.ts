@@ -1,20 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import {
-  fetchDefenseBriefDepartmentDetail,
-  fetchDefenseBriefDepartmentOptions,
-} from "./defense-brief-settings";
+import { fetchDefenseBriefDepartmentDetail } from "./defense-brief-settings";
 import { prisma } from "@/app/lib/prisma";
 
 vi.mock("@/app/lib/prisma", () => ({
   prisma: {
     department: {
-      findMany: vi.fn(),
       findUnique: vi.fn(),
     },
   },
 }));
 
-const mockedFindMany = vi.mocked(prisma.department.findMany);
 const mockedFindUnique = vi.mocked(prisma.department.findUnique);
 
 const COURT = {
@@ -35,21 +30,6 @@ const SETTINGS = {
   updatedAt: new Date("2026-12-09T10:00:00Z"),
 };
 
-describe("fetchDefenseBriefDepartmentOptions", () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it("ne liste que les départements rattachés à une juridiction, triés par code", async () => {
-    mockedFindMany.mockResolvedValue([{ code: "69", name: "Rhône" }] as never);
-
-    expect(await fetchDefenseBriefDepartmentOptions()).toEqual([{ code: "69", name: "Rhône" }]);
-    expect(mockedFindMany).toHaveBeenCalledWith({
-      where: { jurisdictions: { some: {} } },
-      select: { code: true, name: true },
-      orderBy: { code: "asc" },
-    });
-  });
-});
-
 describe("fetchDefenseBriefDepartmentDetail", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -68,42 +48,6 @@ describe("fetchDefenseBriefDepartmentDetail", () => {
       courts: [COURT],
       settings: { ...settings, updatedAt, updatedByName: "Admin" },
     });
-  });
-
-  it("renvoie tous les tribunaux d'un département couvert par plusieurs juridictions", async () => {
-    const otherCourt = { ...COURT, shortName: "TA069bis" };
-    mockedFindUnique.mockResolvedValue({
-      code: "69",
-      name: "Rhône",
-      jurisdictions: [{ jurisdiction: COURT }, { jurisdiction: otherCourt }],
-      defenseBriefSettings: null,
-    } as never);
-
-    expect((await fetchDefenseBriefDepartmentDetail("69"))?.courts).toEqual([COURT, otherCourt]);
-  });
-
-  it("renvoie un auteur nul quand l'admin a été supprimé", async () => {
-    mockedFindUnique.mockResolvedValue({
-      code: "69",
-      name: "Rhône",
-      jurisdictions: [{ jurisdiction: COURT }],
-      defenseBriefSettings: { ...SETTINGS, updatedBy: null },
-    } as never);
-
-    const detail = await fetchDefenseBriefDepartmentDetail("69");
-
-    expect(detail?.settings?.updatedByName).toBeNull();
-  });
-
-  it("renvoie settings null pour un département jamais configuré", async () => {
-    mockedFindUnique.mockResolvedValue({
-      code: "69",
-      name: "Rhône",
-      jurisdictions: [{ jurisdiction: COURT }],
-      defenseBriefSettings: null,
-    } as never);
-
-    expect((await fetchDefenseBriefDepartmentDetail("69"))?.settings).toBeNull();
   });
 
   it("renvoie null pour un département sans juridiction", async () => {

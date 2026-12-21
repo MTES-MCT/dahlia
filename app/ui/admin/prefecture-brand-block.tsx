@@ -9,7 +9,7 @@ export function PrefectureBrandBlock({ designation }: { designation: string }) {
 
   return (
     <div className={fr.cx("fr-mb-3w")}>
-      <p className={fr.cx("fr-text--sm", "fr-mb-1w")}>Aperçu du bloc marque des mémoires</p>
+      <p className={fr.cx("fr-text--sm", "fr-mb-1w")}>Aperçu de l’en-tête</p>
       {lines.length > 0 ? (
         <p className={fr.cx("fr-logo")}>
           {lines.map((line, index) => (

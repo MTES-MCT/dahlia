@@ -17,6 +17,7 @@ import {
   ISSUING_DIRECTION_LABELS,
   PREFECT_CIVILITY_LABELS,
 } from "@/app/lib/defense-brief-settings";
+import { JURISDICTIONS_PARAMS } from "@/app/lib/jurisdictions-table";
 import { PrefectureBrandBlock } from "@/app/ui/admin/prefecture-brand-block";
 
 const SECTION_CLASS = clsx(
@@ -31,6 +32,11 @@ function formatUpdatedAt(date: Date): string {
     year: "numeric",
     timeZone: "Europe/Paris",
   });
+}
+
+// Jurisdiction admin table filtered on one jurisdiction.
+function jurisdictionAdminHref(shortName: string): string {
+  return `/admin/jurisdiction?${new URLSearchParams({ [JURISDICTIONS_PARAMS.query]: `code:${shortName}` })}`;
 }
 
 // Defense brief settings of one department (admin). The recipient courts
@@ -195,43 +201,57 @@ export function DefenseBriefSettingsForm({
           Juridiction destinataire des mémoires
         </h2>
         <p className={fr.cx("fr-text--sm")}>
-          Informations des juridictions couvrant le département, non modifiables ici.{" "}
-          <Link
-            href="/admin/jurisdiction"
-            className={fr.cx("fr-link", "fr-icon-edit-line", "fr-link--icon-left")}
-          >
-            Modifier dans Juridiction
-          </Link>
+          Informations des juridictions couvrant le département.
         </p>
         {courts.map((court) => (
-          <fieldset key={court.shortName} className={fr.cx("fr-fieldset")}>
-            <legend className={fr.cx("fr-fieldset__legend")}>Juridiction {court.shortName}</legend>
-            <div className={fr.cx("fr-fieldset__element")}>
-              <Input
-                label="Désignation du tribunal"
-                className="max-w-md"
-                disabled
-                nativeInputProps={{ value: court.courtName, readOnly: true }}
-              />
+          // Not a <fieldset>: a link next to a <legend> would join the group name.
+          <div
+            key={court.shortName}
+            role="group"
+            aria-labelledby={`h-brief-court-${court.shortName}`}
+            className={fr.cx("fr-mb-4w")}
+          >
+            <div
+              className={clsx(fr.cx("fr-mb-2w"), "flex flex-wrap items-baseline gap-x-4 gap-y-1")}
+            >
+              <h3
+                id={`h-brief-court-${court.shortName}`}
+                className={fr.cx("fr-text--md", "fr-mb-0")}
+              >
+                Juridiction {court.shortName}
+              </h3>
+              {/* New window, so that unsaved settings are not lost. */}
+              <Link
+                href={jurisdictionAdminHref(court.shortName)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Modifier la juridiction ${court.shortName} - nouvelle fenêtre`}
+                className={fr.cx("fr-link")}
+              >
+                Modifier la juridiction{" "}
+                <span className={fr.cx("fr-sr-only")}>{court.shortName}</span>
+              </Link>
             </div>
-            <div className={fr.cx("fr-fieldset__element")}>
-              <Input
-                label="Désignation de la présidence du tribunal"
-                className="max-w-md"
-                disabled
-                nativeInputProps={{ value: court.courtPresidency, readOnly: true }}
-              />
-            </div>
-            <div className={fr.cx("fr-fieldset__element")}>
-              <Input
-                label="Adresse du tribunal administratif"
-                className="max-w-md"
-                disabled
-                textArea
-                nativeTextAreaProps={{ value: court.courtAddress, readOnly: true, rows: 3 }}
-              />
-            </div>
-          </fieldset>
+            <Input
+              label="Désignation du tribunal"
+              className="max-w-md"
+              disabled
+              nativeInputProps={{ value: court.courtName, readOnly: true }}
+            />
+            <Input
+              label="Désignation de la présidence du tribunal"
+              className="max-w-md"
+              disabled
+              nativeInputProps={{ value: court.courtPresidency, readOnly: true }}
+            />
+            <Input
+              label="Adresse du tribunal administratif"
+              className="max-w-md"
+              disabled
+              textArea
+              nativeTextAreaProps={{ value: court.courtAddress, readOnly: true, rows: 3 }}
+            />
+          </div>
         ))}
       </section>
 
