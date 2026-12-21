@@ -35,6 +35,7 @@ Référence : audit `audits/rgaa-2026-07-20.md`. Les règles dures de AGENTS.md 
 - `autocomplete` sur les champs de données personnelles de l'utilisateur.
 - Sélection multiple : `Select` DSFR avec `multiple` et `size` borné, plus un `hint` qui explique Ctrl/Cmd (cf. `user-form-fields.tsx`, `jurisdictions-actions.tsx`).
 - Groupe de champs liés : `<fieldset className="fr-fieldset">` avec une `<legend className="fr-fieldset__legend">`, chaque champ dans un `fr-fieldset__element`.
+  Exception : si un lien ou un bouton accompagne le titre du groupe, utiliser `<div role="group" aria-labelledby>` pointant vers le seul titre, pour que le lien n'entre pas dans le nom du groupe (cf. `defense-brief-settings-form.tsx`).
 
 **Tableaux (5.x)**
 
