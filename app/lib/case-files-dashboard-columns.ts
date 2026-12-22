@@ -154,6 +154,13 @@ function exportOtherActors(caseFile: CaseFileDashboardRow): string {
 // the Dossier cell, the memory-deadline source shown as a badge, and the
 // classification / actors otherwise only visible in the synthèse tab.
 export const CASE_FILES_EXPORT_COLUMNS: CaseFileDashboardColumnDef[] = [
+  // The Dossier cell mixes the number with the parties' names: the bare number
+  // comes first so the spreadsheet can be matched against other files.
+  {
+    key: "caseFileNumberOnly",
+    label: "N° de dossier",
+    exportValue: (caseFile) => caseFile.caseFileNumber,
+  },
   ...CASE_FILES_DASHBOARD_COLUMNS,
   {
     key: "memoryDeadlineSource",
