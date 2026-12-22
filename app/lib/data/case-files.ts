@@ -135,7 +135,6 @@ function buildTitreWordFilter(rawWord: string): Prisma.CaseFileWhereInput {
   const orConditions: Prisma.CaseFileWhereInput[] = [
     { caseFileNumber: { contains: rawWord, mode: "insensitive" } },
     { title: { contains: rawWord, mode: "insensitive" } },
-    { summary: { contains: rawWord, mode: "insensitive" } },
     buildMainActorSearchFilter("isMainClaimant", normalized),
     buildMainActorSearchFilter("isMainDefender", normalized),
   ];
