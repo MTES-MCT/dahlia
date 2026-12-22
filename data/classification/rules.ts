@@ -147,7 +147,10 @@ export const DEFAULT_RULES: readonly ClassificationRule[] = [
     ],
   },
   {
+    // Title only: rulings routinely mention the enforcement of a decision,
+    // whatever the case file asks for.
     id: "situation-execution-jugement",
+    fields: ["title"],
     description:
       "Demande d'exécution d'un jugement / d'une décision / d'une ordonnance : recours injonction",
     pattern:

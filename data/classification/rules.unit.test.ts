@@ -440,6 +440,17 @@ describe("DEFAULT_RULES", () => {
     expect(result.litigationType).toBe("REFERE");
   });
 
+  it.each([
+    { title: "DALO - Recours indemnitaire", expected: "INDEMNITAIRE" },
+    { title: "DALO LIQUIDATION ASTREINTE", expected: "LIQUIDATION_ASTREINTE" },
+    { title: "DALO - Recours c/ rejet commission DALO", expected: "EXCES_DE_POUVOIR" },
+    { title: "DALO - Décision du 08/03/2022", expected: undefined },
+  ])("ignores the enforcement wording of a ruling for $title", ({ title, expected }) => {
+    // Made-up ruling: any injunction may mention the enforcement of the judgment.
+    const decision = "Jugement Il est enjoint au préfet d'assurer l'exécution du jugement";
+    expect(classify({ title, decision }).litigationType).toBe(expected);
+  });
+
   it("does not apply the generic annulment fallback to a decision's operative part", () => {
     // An out-of-scope case file (aide sociale) whose ruling annuls a decision:
     // the operative part must not turn it into a DALO/DAHO litigation.

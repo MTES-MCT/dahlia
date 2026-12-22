@@ -184,7 +184,9 @@ deux), « juge des référés », « rendue / prononcée en référé ».
 `situation-execution-jugement` couvre « exécution du jugement / de la décision
 / de l’ordonnance », « exe jugt » et « demande (d’)exécution ». Comme elle pose
 aussi `INJONCTION`, ce type l’emporte sur les marqueurs de la section C (par
-exemple une liquidation d’astreinte citée dans le même titre).
+exemple une liquidation d’astreinte citée dans le même titre). La règle ne lit
+que le titre : le dispositif d’une décision parle couramment d’exécution, quel
+que soit l’objet du recours.
 
 Pour `situation-carence-hebergement-urgence`, le type de contentieux, s’il est
 identifiable par ailleurs, sera posé par C (ou D, ou E).
