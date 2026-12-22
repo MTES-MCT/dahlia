@@ -37,6 +37,12 @@ résultat
    - et, **sauf si c'est demandé explicitement avec les options `--overwrite` / `--classify-overwrite`**, seulement si le champ
      est encore vide — pour ne pas écraser une saisie humaine.
 
+La reprise ciblée `--reclassify <ancien>:<nouveau>` (`reclassify-case-files.ts`)
+suit une autre règle d’écriture : elle remplace un `litigationType` déjà
+renseigné, mais seulement s’il a été écrit par une règle et n’a pas été validé
+par un agent depuis. Détail :
+[classify-case-files.md](../../docs/cli/classify-case-files.md).
+
 Un dossier est « reconnu » dès qu’**au moins un** attribut a été déduit. Un
 dossier « non reconnu » n’a matché aucune règle utile.
 
@@ -73,7 +79,7 @@ Chaque entrée de `DEFAULT_RULES` a cette forme :
 {
   id: "litigation-refere",           // identifiant stable, tracé dans les logs / CSV
   description: "…",                  // pourquoi la règle existe (sorties --explain)
-  pattern: /\brefere\b( (liberte|suspension))?/,  // regex sur le texte NORMALISÉ
+  pattern: /\breferes?\b( (liberte|suspension))?/, // regex (simplifiée ici) sur le texte NORMALISÉ
   fields: ["title"],                 // optionnel : champs à inspecter, dans l’ordre
   litigationType: "REFERE",          // attributs optionnels, indépendants
   rightType: "DALO",
@@ -161,10 +167,19 @@ Libellés plus parlants que le type de recours. Elles viennent **avant** la
 section C pour que le `summary` soit déjà pris : une liquidation d’astreinte
 plus bas ne pourra plus l’écraser.
 
-| Id                                      | Raison posée                     | `litigationType`         |
-| --------------------------------------- | -------------------------------- | ------------------------ |
-| `situation-execution-jugement`          | Exécution de jugement            | `INJONCTION`             |
-| `situation-carence-hebergement-urgence` | Carence en hébergement d’urgence | _(aucun — laissé à C–E)_ |
+| Id                                      | Raison posée                                | `litigationType`         |
+| --------------------------------------- | ------------------------------------------- | ------------------------ |
+| `litigation-refere`                     | Référé / Référé liberté / Référé suspension | `REFERE`                 |
+| `situation-execution-jugement`          | Exécution de jugement                       | `INJONCTION`             |
+| `situation-carence-hebergement-urgence` | Carence en hébergement d’urgence            | _(aucun — laissé à C–E)_ |
+
+`litigation-refere` passe en tête : un référé nommé dans l’intitulé reste un
+référé, quoi qu’il demande. Un référé suspension demande justement la
+« suspension de l’exécution de la décision », à ne pas confondre avec
+l’exécution d’un jugement. La règle ne lit que le titre et ignore les référés
+qui citent une décision passée, souvent celle à exécuter : « ordonnance /
+jugement / décision de référé » (numéro ou date numérique possibles entre les
+deux), « juge des référés », « rendue / prononcée en référé ».
 
 `situation-execution-jugement` couvre « exécution du jugement / de la décision
 / de l’ordonnance », « exe jugt » et « demande (d’)exécution ». Comme elle pose
@@ -183,10 +198,14 @@ Quand le titre **nomme** la procédure.
 | `litigation-faux-dalo`             | `EXCES_DE_POUVOIR`      | _(aucun)_                                        |
 | `litigation-liquidation-astreinte` | `LIQUIDATION_ASTREINTE` | Liquidation d’astreinte                          |
 | `litigation-demande-astreinte`     | `INJONCTION`            | _(aucun)_                                        |
-| `litigation-refere`                | `REFERE`                | Référé / Référé liberté / Référé suspension      |
+| `litigation-refere-fallback`       | `REFERE`                | Référé / Référé liberté / Référé suspension      |
 | `litigation-indemnitaire`          | `INDEMNITAIRE`          | Recours indemnitaire                             |
 | `litigation-injonction`            | `INJONCTION`            | Recours en injonction                            |
 | `litigation-exces-de-pouvoir`      | `EXCES_DE_POUVOIR`      | _(aucun — laissé aux situations plus parlantes)_ |
+
+`litigation-refere-fallback` rattrape ce que `litigation-refere` écarte : un
+référé cité seulement dans la décision, ou une « ordonnance de référé » sans
+autre indication.
 
 La règle indemnitaire est volontairement large : fautes de frappe
 (`indemmitaire`), « indemnisation », « condamnation … à verser », « réparation
@@ -226,7 +245,7 @@ Titre : `DALO : absence de proposition d'hébergement. Décision du 05/01/2016.`
 3. **A** `right-type-daho-absence-proposition-hebergement` → `rightType = DAHO`.
    Plus tard, `right-type-dalo-explicit` matcherait aussi « dalo », mais
    `rightType` est déjà pris.
-4. **B** : aucun motif d’exécution / carence.
+4. **B** : aucun motif de référé / exécution / carence.
 5. **C** : pas de liquidation, référé, indemnitaire, injonction **nommée**, ni
    « exces de pouvoir » / `rep`.
 6. **D** `situation-absence-proposition-hebergement` →

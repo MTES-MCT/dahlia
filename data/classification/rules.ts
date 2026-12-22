@@ -25,17 +25,39 @@ import type { ClassificationRule } from "./types";
 //                     than the litigation label itself, which is why they come
 //                     before section C. Some also set `litigationType`, which
 //                     then wins over the explicit markers of section C.
+//                     A référé named in the title comes first: it is the
+//                     procedure itself, whatever the case file asks for.
 //   C. litigation   — explicit procedure markers.
 //   D. situations that DO qualify the procedure — `summary` + `litigationType`.
 //   E. generic fallback — evaluated last, fills only what is still missing.
 // ─────────────────────────────────────────────────────────────────────────────
+
+// A référé that names a past ruling, often the one to enforce, not this case
+// file. Tested against the normalized text that comes just before "référé".
+const PAST_REFERE = [
+  // "ordonnance de référé", "juge des référés"
+  "(?:ordonnance|juge) (?:de |des |en )?",
+  // same with a number or a numeric date in between; "jugement de référé"
+  "(?:ordonnance|jugement)(?: (?:n|du|\\d+))* (?:de|en) ",
+  // "décision de référé", but not "suspension de la décision en référé"
+  "decision(?: (?:n|du|\\d+))* de ",
+  // "ordonnance rendue en référé", "astreinte prononcée en référé"
+  "(?:rendu|prononce|ordonne)e?s? en ",
+].join("|");
+
+// Group 2 of the référé patterns carries the qualifier.
+function refereSummary(match: RegExpMatchArray): string {
+  if (match[2] === "liberte") return "Référé liberté";
+  if (match[2] === "suspension") return "Référé suspension";
+  return "Référé";
+}
 
 export const DEFAULT_RULES: readonly ClassificationRule[] = [
   // ───── 0. Out of scope: neither DALO nor DAHO (locks `rightType`) ─────
   {
     id: "right-type-none-refere-liberte",
     description: "Référé liberté : ni DALO ni DAHO",
-    pattern: /\brefere liberte\b/,
+    pattern: /\breferes? liberte\b/,
     rightType: "NI_DALO_NI_DAHO",
     examples: [
       "Référé liberté - Demande d'orientation vers un hébergement d'urgence stable et pérenne",
@@ -108,6 +130,23 @@ export const DEFAULT_RULES: readonly ClassificationRule[] = [
 
   // ───── B. Situations with a priority summary ─────
   {
+    // Before `situation-execution-jugement`: a référé suspension asks for the
+    // "suspension de l'exécution de la décision", which is not a request to
+    // enforce a judgment. Title only: a decision may quote another référé.
+    id: "litigation-refere",
+    description: "Référé nommé dans l'intitulé (liberté, suspension ou non qualifié)",
+    fields: ["title"],
+    // Group 2 carries the qualifier, if any.
+    pattern: new RegExp(`(?<!\\b(?:${PAST_REFERE}))\\breferes?\\b( (liberte|suspension))?`),
+    litigationType: "REFERE",
+    summary: refereSummary,
+    examples: [
+      "ETRANGERS - Hébergement d'urgence - Référé Liberté",
+      "RECOURS C/ COMMISSION DALO du 4 juin 24- REFERE SUSPENSION",
+      "REFERE SUSPENSION DALO - Suspension de l'exécution de la décision du 3 février 2026 de la commission de médiation du département de l'Hérault refusant la reconnaissance du caractère prioritaire et urgent de la demande de logement -",
+    ],
+  },
+  {
     id: "situation-execution-jugement",
     description:
       "Demande d'exécution d'un jugement / d'une décision / d'une ordonnance : recours injonction",
@@ -172,20 +211,15 @@ export const DEFAULT_RULES: readonly ClassificationRule[] = [
     ],
   },
   {
-    id: "litigation-refere",
-    description: "Référé (liberté, suspension ou non qualifié)",
+    // Whatever `litigation-refere` left out: a référé found in the decision
+    // only, or a title naming nothing but a past "ordonnance de référé".
+    id: "litigation-refere-fallback",
+    description: "Référé cité dans la décision, ou ordonnance de référé sans autre indication",
     // Group 2 carries the qualifier, when the field gives one.
-    pattern: /\brefere\b( (liberte|suspension))?/,
+    pattern: /\breferes?\b( (liberte|suspension))?/,
     litigationType: "REFERE",
-    summary: (match) => {
-      if (match[2] === "liberte") return "Référé liberté";
-      if (match[2] === "suspension") return "Référé suspension";
-      return "Référé";
-    },
-    examples: [
-      "ETRANGERS - Hébergement d'urgence - Référé Liberté",
-      "RECOURS C/ COMMISSION DALO du 4 juin 24- REFERE SUSPENSION",
-    ],
+    summary: refereSummary,
+    // No `examples`: no real title observed yet, see the made-up one in rules.unit.test.ts.
   },
   {
     id: "litigation-indemnitaire",

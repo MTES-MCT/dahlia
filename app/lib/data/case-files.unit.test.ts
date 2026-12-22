@@ -480,7 +480,6 @@ describe("case-files", () => {
             OR: [
               { caseFileNumber: { contains: "Dupont", mode: "insensitive" } },
               { title: { contains: "Dupont", mode: "insensitive" } },
-              { summary: { contains: "Dupont", mode: "insensitive" } },
               {
                 caseFileActors: {
                   some: {
@@ -527,7 +526,6 @@ describe("case-files", () => {
             OR: [
               { caseFileNumber: { contains: "Frànçois", mode: "insensitive" } },
               { title: { contains: "Frànçois", mode: "insensitive" } },
-              { summary: { contains: "Frànçois", mode: "insensitive" } },
               {
                 caseFileActors: {
                   some: {
@@ -709,7 +707,6 @@ describe("case-files", () => {
             OR: [
               { caseFileNumber: { contains: "dupont", mode: "insensitive" } },
               { title: { contains: "dupont", mode: "insensitive" } },
-              { summary: { contains: "dupont", mode: "insensitive" } },
               {
                 caseFileActors: {
                   some: {
