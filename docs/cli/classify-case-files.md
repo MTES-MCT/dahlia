@@ -52,7 +52,7 @@ pnpm classify:case-files -- --jurisdiction TA069 --dry-run --export-csv audits/c
 | `--overwrite`                     | `false`    | Réécrit les champs déjà renseignés. Par défaut, seuls les champs vides sont remplis : la saisie utilisateur est intacte.                                                                                                                                |
 | `--reclassify <ancien>:<nouveau>` | _(aucun)_  | Reprise ciblée après une correction de règle, voir ci-dessous. Incompatible avec `--overwrite`.                                                                                                                                                         |
 | `--dry-run`                       | `false`    | Affiche ce qui serait écrit, sans rien modifier.                                                                                                                                                                                                        |
-| `--verbose`                       | `false`    | Une ligne par dossier modifié (déjà implicite en `--dry-run`).                                                                                                                                                                                          |
+| `--verbose`                       | `false`    | Une ligne par dossier modifié (déjà implicite en `--dry-run`). Sans effet avec `--reclassify`, qui liste toujours chaque dossier.                                                                                                                       |
 | `--export-csv <fichier>`          | _(aucun)_  | Écrit le résultat dans un CSV : `jurisdictionCode, caseFileNumber, title, status, litigationType, rightType, summary, rules`. Les dossiers classés d'abord, puis **tous** les non reconnus (numéro, titre et statut, colonnes de classification vides). |
 
 **Reprise ciblée (`--reclassify`)** : par défaut une règle corrigée ne vaut que
@@ -89,7 +89,9 @@ Référence détaillée du moteur et des règles : [../../data/classification/ru
    `summary` peut être calculé à partir des groupes de capture (ex. « Référé
    liberté » vs « Référé suspension »).
 4. L'écriture en base ne touche jamais un champ que les règles n'ont pas produit,
-   ni — sans `--overwrite` — un champ déjà renseigné.
+   ni — sans `--overwrite` — un champ déjà renseigné. Seule exception : la
+   reprise ciblée `--reclassify`, qui remplace un `litigationType` écrit par une
+   règle.
 5. Chaque champ écrit est tracé dans la table `field_changes` (`model = CaseFile`,
    `modelId` = numéro de dossier, champ, ancienne et nouvelle valeur, règle dans
    `origin`, `changedAt`), dans la

@@ -37,6 +37,12 @@ résultat
    - et, **sauf si c'est demandé explicitement avec les options `--overwrite` / `--classify-overwrite`**, seulement si le champ
      est encore vide — pour ne pas écraser une saisie humaine.
 
+La reprise ciblée `--reclassify <ancien>:<nouveau>` (`reclassify-case-files.ts`)
+suit une autre règle d’écriture : elle remplace un `litigationType` déjà
+renseigné, mais seulement s’il a été écrit par une règle et n’a pas été validé
+par un agent depuis. Détail :
+[classify-case-files.md](../../docs/cli/classify-case-files.md).
+
 Un dossier est « reconnu » dès qu’**au moins un** attribut a été déduit. Un
 dossier « non reconnu » n’a matché aucune règle utile.
 
@@ -170,9 +176,10 @@ plus bas ne pourra plus l’écraser.
 `litigation-refere` passe en tête : un référé nommé dans l’intitulé reste un
 référé, quoi qu’il demande. Un référé suspension demande justement la
 « suspension de l’exécution de la décision », à ne pas confondre avec
-l’exécution d’un jugement. La règle ne lit que le titre et ignore « ordonnance
-de référé » et « juge des référés », qui citent une décision passée (souvent
-celle à exécuter).
+l’exécution d’un jugement. La règle ne lit que le titre et ignore les référés
+qui citent une décision passée, souvent celle à exécuter : « ordonnance /
+jugement / décision de référé » (numéro ou date numérique possibles entre les
+deux), « juge des référés », « rendue / prononcée en référé ».
 
 `situation-execution-jugement` couvre « exécution du jugement / de la décision
 / de l’ordonnance », « exe jugt » et « demande (d’)exécution ». Comme elle pose

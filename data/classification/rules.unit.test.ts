@@ -149,6 +149,114 @@ const cases: {
     },
   },
   {
+    // Made-up title: nothing but a past ruling, left to `litigation-refere-fallback`.
+    title: "DALO - Ordonnance de référé du 26/07/24",
+    expected: {
+      litigationType: "REFERE",
+      rightType: "DALO",
+      summary: "Référé",
+    },
+  },
+  {
+    // Made-up title: the past ruling can be a judgment…
+    title: "DALO - exécution du jugement de référé",
+    expected: {
+      litigationType: "INJONCTION",
+      rightType: "DALO",
+      summary: "Exécution de jugement",
+    },
+  },
+  {
+    // Made-up title: … a decision…
+    title: "DALO - Demande d'exécution de la décision de référé",
+    expected: {
+      litigationType: "INJONCTION",
+      rightType: "DALO",
+      summary: "Exécution de jugement",
+    },
+  },
+  {
+    // Made-up title: … a numbered ruling…
+    title: "DALO - Demande d'exécution de l'ordonnance n° 2400123 de référé",
+    expected: {
+      litigationType: "INJONCTION",
+      rightType: "DALO",
+      summary: "Exécution de jugement",
+    },
+  },
+  {
+    // Made-up title: … a dated ruling…
+    title: "DALO - Demande d'exécution de l'ordonnance du 26/07/24 de référé",
+    expected: {
+      litigationType: "INJONCTION",
+      rightType: "DALO",
+      summary: "Exécution de jugement",
+    },
+  },
+  {
+    // Made-up title: … or one issued by way of référé.
+    title: "DALO - Demande d'exécution de l'ordonnance rendue en référé",
+    expected: {
+      litigationType: "INJONCTION",
+      rightType: "DALO",
+      summary: "Exécution de jugement",
+    },
+  },
+  {
+    // Made-up title: same for a penalty ordered by way of référé.
+    title: "DALO - Liquidation astreinte prononcée en référé",
+    expected: {
+      litigationType: "LIQUIDATION_ASTREINTE",
+      rightType: "DALO",
+      summary: "Liquidation d'astreinte",
+    },
+  },
+  {
+    // Made-up title: the decision under challenge comes just before the référé itself.
+    title: "DALO - Suspension de l'exécution de la décision - Référé suspension",
+    expected: {
+      litigationType: "REFERE",
+      rightType: "DALO",
+      summary: "Référé suspension",
+    },
+  },
+  {
+    // Made-up title: "en référé" alone still names the current procedure.
+    title: "DALO - Requête en référé - suspension de l'exécution de la décision",
+    expected: {
+      litigationType: "REFERE",
+      rightType: "DALO",
+      summary: "Référé suspension",
+    },
+  },
+  {
+    // Made-up title: same when it follows the decision under challenge.
+    title: "DALO - Suspension de l'exécution de la décision en référé",
+    expected: {
+      litigationType: "REFERE",
+      rightType: "DALO",
+      summary: "Référé",
+    },
+  },
+  {
+    // Made-up title: plural form of a past ruling, left to the fallback.
+    title: "DALO - Ordonnance du juge des référés",
+    expected: {
+      litigationType: "REFERE",
+      rightType: "DALO",
+      summary: "Référé",
+    },
+  },
+  {
+    // Made-up title: plural form of a référé liberté, neither DALO nor DAHO.
+    title: "REFERES LIBERTE DALO",
+    expected: {
+      litigationType: "REFERE",
+      rightType: "NI_DALO_NI_DAHO",
+      summary: "Référé liberté",
+    },
+  },
+  {
     // Référé liberté is neither DALO nor DAHO; the litigation type stays deduced.
     title: "ETRANGERS - Hébergement d'urgence - Référé Liberté",
     expected: {
@@ -320,6 +428,14 @@ describe("DEFAULT_RULES", () => {
     const result = classify({
       title: "DALO - Décision du 08/03/2022",
       decision: "Ordonnance Référé suspension",
+    });
+    expect(result.litigationType).toBe("REFERE");
+  });
+
+  it("deduces a référé from a decision naming its judge", () => {
+    const result = classify({
+      title: "DALO - Décision du 08/03/2022",
+      decision: "Ordonnance du juge des référés",
     });
     expect(result.litigationType).toBe("REFERE");
   });

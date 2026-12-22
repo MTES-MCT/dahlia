@@ -42,40 +42,35 @@ export function csvDocument(rows: (string | null | undefined)[][]): string {
 // Render the whole classification run as a CSV document: first the classified
 // case files — same content as the `[dry-run] <number>: <title>, <changes>
 // (<rules>)` log lines, one column per field — then every case file the rules
-// said nothing about, with number, title and status filled in. A leading BOM
-// keeps the accents readable when opened in Excel.
+// said nothing about, with number, title and status filled in.
 export function toClassificationCsv(
   changes: readonly ClassificationChange[],
   unmatched: readonly UnmatchedCaseFile[] = [],
 ): string {
-  const lines = [csvLine(CSV_HEADER)];
+  const rows: (string | null | undefined)[][] = [CSV_HEADER];
   for (const change of changes) {
-    lines.push(
-      csvLine([
-        change.jurisdictionCode,
-        change.caseFileNumber,
-        change.title,
-        change.status,
-        change.update.litigationType,
-        change.update.rightType,
-        change.update.summary,
-        change.ruleIds.join(" + "),
-      ]),
-    );
+    rows.push([
+      change.jurisdictionCode,
+      change.caseFileNumber,
+      change.title,
+      change.status,
+      change.update.litigationType,
+      change.update.rightType,
+      change.update.summary,
+      change.ruleIds.join(" + "),
+    ]);
   }
   for (const caseFile of unmatched) {
-    lines.push(
-      csvLine([
-        caseFile.jurisdictionCode,
-        caseFile.caseFileNumber,
-        caseFile.title,
-        caseFile.status,
-        "",
-        "",
-        "",
-        "",
-      ]),
-    );
+    rows.push([
+      caseFile.jurisdictionCode,
+      caseFile.caseFileNumber,
+      caseFile.title,
+      caseFile.status,
+      "",
+      "",
+      "",
+      "",
+    ]);
   }
-  return `﻿${lines.join("\n")}\n`;
+  return csvDocument(rows);
 }

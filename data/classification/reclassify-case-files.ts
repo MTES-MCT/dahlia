@@ -2,6 +2,8 @@ import type { LitigationType, PrismaClient } from "@prisma/client";
 import { fieldChangeTargetCaseFile } from "../../app/lib/field-change";
 import { csvDocument } from "./classification-csv";
 import {
+  CLASSIFICATION_ORDER,
+  CLASSIFICATION_SELECT,
   caseFilesWhere,
   classificationInputOf,
   fieldChangesOf,
@@ -51,7 +53,7 @@ export interface ReclassifyStats extends Reclassification {
 // corrected (null). `lastRuleChange` is the latest litigation type written by a
 // rule; agents' own changes are not in the history, only the date of their
 // validation is known.
-export function heldBackReason(
+function heldBackReason(
   caseFile: { litigationType: LitigationType | null; qualificationValidatedAt: Date | null },
   lastRuleChange: { newValue: string; changedAt: Date } | undefined,
 ): HeldBackReason | null {
@@ -72,18 +74,8 @@ export async function reclassifyCaseFiles(
   const { from, to } = options;
   const scanned = await prisma.caseFile.findMany({
     where: { ...caseFilesWhere(options), litigationType: from },
-    select: {
-      jurisdictionCode: true,
-      caseFileNumber: true,
-      title: true,
-      litigationType: true,
-      rightType: true,
-      summary: true,
-      qualificationValidatedAt: true,
-      lastStatus: { select: { label: true } },
-      lastDecisionReading: { select: { nature: true, operativePart: true } },
-    },
-    orderBy: [{ caseFileNumber: "asc" }, { jurisdictionCode: "asc" }],
+    select: { ...CLASSIFICATION_SELECT, qualificationValidatedAt: true },
+    orderBy: CLASSIFICATION_ORDER,
   });
   const stats: ReclassifyStats = { from, to, scanned: scanned.length, caseFiles: [] };
 

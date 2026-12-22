@@ -32,6 +32,19 @@ import type { ClassificationRule } from "./types";
 //   E. generic fallback — evaluated last, fills only what is still missing.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// A référé that names a past ruling, often the one to enforce, not this case
+// file. Tested against the normalized text that comes just before "référé".
+const PAST_REFERE = [
+  // "ordonnance de référé", "juge des référés"
+  "(?:ordonnance|juge) (?:de |des |en )?",
+  // same with a number or a numeric date in between; "jugement de référé"
+  "(?:ordonnance|jugement)(?: (?:n|du|\\d+))* (?:de|en) ",
+  // "décision de référé", but not "suspension de la décision en référé"
+  "decision(?: (?:n|du|\\d+))* de ",
+  // "ordonnance rendue en référé", "astreinte prononcée en référé"
+  "(?:rendu|prononce|ordonne)e?s? en ",
+].join("|");
+
 // Group 2 of the référé patterns carries the qualifier.
 function refereSummary(match: RegExpMatchArray): string {
   if (match[2] === "liberte") return "Référé liberté";
@@ -44,7 +57,7 @@ export const DEFAULT_RULES: readonly ClassificationRule[] = [
   {
     id: "right-type-none-refere-liberte",
     description: "Référé liberté : ni DALO ni DAHO",
-    pattern: /\brefere liberte\b/,
+    pattern: /\breferes? liberte\b/,
     rightType: "NI_DALO_NI_DAHO",
     examples: [
       "Référé liberté - Demande d'orientation vers un hébergement d'urgence stable et pérenne",
@@ -123,9 +136,8 @@ export const DEFAULT_RULES: readonly ClassificationRule[] = [
     id: "litigation-refere",
     description: "Référé nommé dans l'intitulé (liberté, suspension ou non qualifié)",
     fields: ["title"],
-    // "Ordonnance de référé" / "juge des référés" are excluded: they name a past
-    // ruling, often the one to enforce. Group 2 carries the qualifier, if any.
-    pattern: /(?<!\b(?:ordonnance|juge) (?:de |des |en )?)\breferes?\b( (liberte|suspension))?/,
+    // Group 2 carries the qualifier, if any.
+    pattern: new RegExp(`(?<!\\b(?:${PAST_REFERE}))\\breferes?\\b( (liberte|suspension))?`),
     litigationType: "REFERE",
     summary: refereSummary,
     examples: [
@@ -204,10 +216,10 @@ export const DEFAULT_RULES: readonly ClassificationRule[] = [
     id: "litigation-refere-fallback",
     description: "Référé cité dans la décision, ou ordonnance de référé sans autre indication",
     // Group 2 carries the qualifier, when the field gives one.
-    pattern: /\brefere\b( (liberte|suspension))?/,
+    pattern: /\breferes?\b( (liberte|suspension))?/,
     litigationType: "REFERE",
     summary: refereSummary,
-    examples: ["DALO - Ordonnance de référé du 26/07/24"],
+    // No `examples`: no real title observed yet, see the made-up one in rules.unit.test.ts.
   },
   {
     id: "litigation-indemnitaire",
