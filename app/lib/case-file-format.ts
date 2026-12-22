@@ -28,6 +28,26 @@ function getTodayDateInputValueInParis(): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date());
 }
 
+// Instant at which a yyyy-mm-dd day starts in the court's time zone, shifted by
+// `offsetDays` days; null when the value is not a real calendar date.
+export function parisDayStart(dateInputValue: string, offsetDays = 0): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateInputValue)) return null;
+  const day = new Date(`${dateInputValue}T00:00:00Z`);
+  // `new Date` rolls some impossible days over (2026-02-30 → March 2nd).
+  if (Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== dateInputValue) return null;
+
+  day.setUTCDate(day.getUTCDate() + offsetDays);
+  // The Paris hour at midnight UTC is the UTC offset. Clock changes happen at
+  // 01:00 UTC, so the same offset applies at midnight in Paris.
+  const parisHour = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Europe/Paris",
+  }).format(day);
+  day.setUTCHours(-Number(parisHour));
+  return day;
+}
+
 export const PRODUCTION_DEADLINE_DATE_IN_PAST_WARNING =
   "Attention, la date limite de production est dans le passé.";
 

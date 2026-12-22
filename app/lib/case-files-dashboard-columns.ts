@@ -21,10 +21,12 @@ import {
 } from "@/app/lib/case-file-format";
 import {
   COM_DALO_FACET_FIELD,
+  DEPOSIT_DATE_FACET_FIELDS,
   DOSSIER_FACET_FIELDS,
   LITIGATION_TYPE_FACET_FIELD,
   RIGHT_TYPE_FACET_FIELD,
   STATUS_FACET_FIELD,
+  type FacetField,
 } from "@/app/lib/case-file-search";
 import { type SortOrder } from "@/app/lib/table-sort";
 
@@ -78,13 +80,7 @@ export type CaseFileDashboardColumnDef = {
   label: string;
   sortable?: boolean;
   defaultOrder?: SortOrder;
-  facetFields?: readonly {
-    key: string;
-    label: string;
-    options?: readonly string[];
-    optionAliases?: Readonly<Record<string, string>>;
-    hint?: string;
-  }[];
+  facetFields?: readonly FacetField[];
   width?: string;
   exportValue: (row: CaseFileDashboardRow) => string;
 };
@@ -118,6 +114,7 @@ export const CASE_FILES_DASHBOARD_COLUMNS: CaseFileDashboardColumnDef[] = [
     key: "depositDate",
     label: "Date de réception",
     sortable: true,
+    facetFields: DEPOSIT_DATE_FACET_FIELDS,
     width: "14%",
     exportValue: (caseFile) => formatDateFr(caseFile.depositDate),
   },

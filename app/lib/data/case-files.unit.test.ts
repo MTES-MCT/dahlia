@@ -893,6 +893,40 @@ describe("case-files", () => {
       );
     });
 
+    it.each([
+      // Winter time (UTC+1): the day starts at 23:00 UTC the day before.
+      ["recu-depuis:2026-01-01", { depositDate: { gte: new Date("2025-12-31T23:00:00Z") } }],
+      // Last day included: strictly before the start of the next one.
+      ["recu-jusqua:2026-12-31", { depositDate: { lt: new Date("2026-12-31T23:00:00Z") } }],
+      // Summer time (UTC+2).
+      ["recu-depuis:2026-07-01", { depositDate: { gte: new Date("2026-06-30T22:00:00Z") } }],
+    ])("filtre par date de réception avec %s", async (query, expected) => {
+      vi.mocked(prisma.caseFile.findMany).mockResolvedValue([]);
+      vi.mocked(prisma.caseFile.count).mockResolvedValue(0);
+
+      await fetchCaseFilesTableData(1, 10, null, "descending", query, "tous");
+
+      expect(vi.mocked(prisma.caseFile.findMany)).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { AND: [{ isDeleted: false }, expected] } }),
+      );
+    });
+
+    it.each(["recu-depuis:janvier", "recu-jusqua:2026-02-30"])(
+      "ne renvoie aucun dossier pour une date invalide (%s)",
+      async (query) => {
+        vi.mocked(prisma.caseFile.findMany).mockResolvedValue([]);
+        vi.mocked(prisma.caseFile.count).mockResolvedValue(0);
+
+        await fetchCaseFilesTableData(1, 10, null, "descending", query, "tous");
+
+        expect(vi.mocked(prisma.caseFile.findMany)).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { AND: [{ isDeleted: false }, { caseFileNumber: { in: [] } }] },
+          }),
+        );
+      },
+    );
+
     it("ajoute le périmètre de droit à la liste et à son décompte", async () => {
       mockCaseFileScopeWhere.mockResolvedValue({ jurisdictionId: { in: [3, 8] } });
       vi.mocked(prisma.caseFile.findMany).mockResolvedValue([]);

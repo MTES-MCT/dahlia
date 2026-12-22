@@ -12,6 +12,7 @@ import {
   CASE_FILES_DASHBOARD_INCLUDE,
   type CaseFileDashboardRow,
 } from "@/app/lib/case-files-dashboard-columns";
+import { parisDayStart } from "@/app/lib/case-file-format";
 import type { CaseFileKey } from "@/app/lib/case-file-key";
 import {
   CLASSIFIER_QUALIFICATION_FIELDS,
@@ -127,6 +128,19 @@ function buildComDaloFacetFilter(normalized: string, raw: string): Prisma.CaseFi
   return { comDaloNumber: { contains: raw.trim(), mode: "insensitive" } };
 }
 
+// `recu-depuis:` / `recu-jusqua:` facets: case files received from / until the
+// given day (yyyy-mm-dd), that day included.
+function buildDepositDateFacetFilter(
+  bound: "from" | "until",
+  rawDay: string,
+): Prisma.CaseFileWhereInput {
+  // "until" stops right before the next day, so the whole given day is included.
+  const limit = parisDayStart(rawDay.trim(), bound === "until" ? 1 : 0);
+  // An invalid date matches nothing: ignoring it would silently skew the counts.
+  if (!limit) return { caseFileNumber: { in: [] } };
+  return { depositDate: bound === "from" ? { gte: limit } : { lt: limit } };
+}
+
 function buildTitreWordFilter(rawWord: string): Prisma.CaseFileWhereInput {
   const normalized = normalizeForSearch(rawWord);
   const litigationTypes = matchingLitigationTypesForSearchWord(normalized);
@@ -196,6 +210,8 @@ const FACET_BUILDERS: Record<
   droit: (normalized) => buildRightTypeFacetFilter(normalized),
   recours: (normalized) => buildLitigationTypeFacetFilter(normalized),
   comdalo: (normalized, raw) => buildComDaloFacetFilter(normalized, raw),
+  "recu-depuis": (_normalized, raw) => buildDepositDateFacetFilter("from", raw),
+  "recu-jusqua": (_normalized, raw) => buildDepositDateFacetFilter("until", raw),
 };
 
 function buildStatusGroupFilter(statusGroup: StatusGroup): Prisma.CaseFileWhereInput | null {
