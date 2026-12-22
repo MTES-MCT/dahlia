@@ -127,7 +127,9 @@ export function fieldChangesOf(
   );
 }
 
-function caseFilesWhere(options: ClassifyCaseFilesOptions): Prisma.CaseFileWhereInput {
+export function caseFilesWhere(
+  options: Pick<ClassifyCaseFilesOptions, "jurisdiction" | "legalEntityDivisionIds">,
+): Prisma.CaseFileWhereInput {
   // A case file without a title carries no text to classify: skip it entirely
   // so it neither gets scanned nor pollutes the unmatched sample.
   const where: Prisma.CaseFileWhereInput = {

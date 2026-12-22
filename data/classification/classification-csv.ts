@@ -34,6 +34,11 @@ function csvLine(cells: (string | null | undefined)[]): string {
   return cells.map(csvCell).join(",");
 }
 
+// Whole CSV document. The leading BOM keeps the accents readable in Excel.
+export function csvDocument(rows: (string | null | undefined)[][]): string {
+  return `\ufeff${rows.map(csvLine).join("\n")}\n`;
+}
+
 // Render the whole classification run as a CSV document: first the classified
 // case files — same content as the `[dry-run] <number>: <title>, <changes>
 // (<rules>)` log lines, one column per field — then every case file the rules

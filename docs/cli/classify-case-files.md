@@ -35,21 +35,35 @@ pnpm classify:case-files -- --jurisdiction TA069
 # Recalculer et réécrire aussi les caractéristiques déjà renseignées
 pnpm classify:case-files -- --jurisdiction TA069 --overwrite
 
+# Simuler la correction des référés classés à tort en injonction, puis relire le CSV
+pnpm classify:case-files -- --jurisdiction TA034 --reclassify INJONCTION:REFERE --dry-run --export-csv audits/referes.csv
+
 # Simuler et exporter le résultat en CSV (une ligne par dossier classé)
 pnpm classify:case-files -- --jurisdiction TA069 --dry-run --export-csv audits/classification.csv
 ```
 
 ### Options du script
 
-| Option                           | Défaut     | Description                                                                                                                                                                                                                                             |
-| -------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--jurisdiction <code>`          | _(requis)_ | Code juridiction (`Jurisdiction.shortName`, ex. `TA069`). Sans lui ni `--all-jurisdictions`, le script affiche l'aide.                                                                                                                                  |
-| `--all-jurisdictions`            | `false`    | Traite tous les dossiers, toutes juridictions confondues.                                                                                                                                                                                               |
-| `--legalEntityDivisionIds <ids>` | _(aucun)_  | Restreint le traitement à des divisions (ids séparés par des virgules).                                                                                                                                                                                 |
-| `--overwrite`                    | `false`    | Réécrit les champs déjà renseignés. Par défaut, seuls les champs vides sont remplis : la saisie utilisateur est intacte.                                                                                                                                |
-| `--dry-run`                      | `false`    | Affiche ce qui serait écrit, sans rien modifier.                                                                                                                                                                                                        |
-| `--verbose`                      | `false`    | Une ligne par dossier modifié (déjà implicite en `--dry-run`).                                                                                                                                                                                          |
-| `--export-csv <fichier>`         | _(aucun)_  | Écrit le résultat dans un CSV : `jurisdictionCode, caseFileNumber, title, status, litigationType, rightType, summary, rules`. Les dossiers classés d'abord, puis **tous** les non reconnus (numéro, titre et statut, colonnes de classification vides). |
+| Option                            | Défaut     | Description                                                                                                                                                                                                                                             |
+| --------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--jurisdiction <code>`           | _(requis)_ | Code juridiction (`Jurisdiction.shortName`, ex. `TA069`). Sans lui ni `--all-jurisdictions`, le script affiche l'aide.                                                                                                                                  |
+| `--all-jurisdictions`             | `false`    | Traite tous les dossiers, toutes juridictions confondues.                                                                                                                                                                                               |
+| `--legalEntityDivisionIds <ids>`  | _(aucun)_  | Restreint le traitement à des divisions (ids séparés par des virgules).                                                                                                                                                                                 |
+| `--overwrite`                     | `false`    | Réécrit les champs déjà renseignés. Par défaut, seuls les champs vides sont remplis : la saisie utilisateur est intacte.                                                                                                                                |
+| `--reclassify <ancien>:<nouveau>` | _(aucun)_  | Reprise ciblée après une correction de règle, voir ci-dessous. Incompatible avec `--overwrite`.                                                                                                                                                         |
+| `--dry-run`                       | `false`    | Affiche ce qui serait écrit, sans rien modifier.                                                                                                                                                                                                        |
+| `--verbose`                       | `false`    | Une ligne par dossier modifié (déjà implicite en `--dry-run`).                                                                                                                                                                                          |
+| `--export-csv <fichier>`          | _(aucun)_  | Écrit le résultat dans un CSV : `jurisdictionCode, caseFileNumber, title, status, litigationType, rightType, summary, rules`. Les dossiers classés d'abord, puis **tous** les non reconnus (numéro, titre et statut, colonnes de classification vides). |
+
+**Reprise ciblée (`--reclassify`)** : par défaut une règle corrigée ne vaut que
+pour les dossiers pas encore classés, et `--overwrite` écraserait les choix des
+agents. `--reclassify INJONCTION:REFERE` ne modifie que `litigationType`, sur les
+dossiers classés `INJONCTION` par une règle et que les règles actuelles classent
+`REFERE`. Les choix des agents ne sont pas dans `field_changes` : un dossier dont
+l'origine est incertaine est listé (console et CSV, colonne `heldBack`) sans être
+modifié. Le CSV contient `jurisdictionCode, caseFileNumber, title, status, from,
+to, heldBack`. Chaque correction est tracée, donc le bloc « Qualification du
+dossier » redemande une revue.
 
 Les dossiers sans titre (`NULL` ou vide) sont ignorés : ils n'ont aucun texte à
 analyser, ils ne sont donc ni comptés ni listés dans les non-reconnus.
