@@ -5,6 +5,11 @@ import { genericOAuth } from "better-auth/plugins";
 import { clientIpFrom, logSecurityDenial, oauthCallbackDenial } from "@/app/lib/audit-log";
 import { prisma } from "@/app/lib/prisma";
 import {
+  assertProconnectMfaAcrInIdToken,
+  proconnectMfaAuthorizationUrlParams,
+  ProconnectMfaRequiredError,
+} from "@/app/lib/proconnect-mfa";
+import {
   fetchProconnectUserInfo,
   fillMissingUserNamesFromProvider,
   getProconnectDiscovery,
@@ -34,6 +39,9 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
+  onAPIError: {
+    errorURL: "/connexion",
+  },
   // Pre-created users (admin UI) only have a `users` row until first ProConnect
   // login. Implicit linking then attaches the OAuth account; ProConnect is
   // trusted because it is our sole IdP and verifies emails.
@@ -111,6 +119,7 @@ export const auth = betterAuth({
           clientSecret: process.env.PROCONNECT_CLIENT_SECRET as string,
           scopes: ["openid", "given_name", "usual_name", "email"],
           pkce: true,
+          authorizationUrlParams: proconnectMfaAuthorizationUrlParams(),
           // ProConnect allows client_secret_post (cf. discovery).
           authentication: "post",
           // OIDC nonce is generated and verified by Better Auth when discovery
@@ -118,6 +127,14 @@ export const auth = betterAuth({
           // The ProConnect userinfo is returned as a signed JWT (application/jwt),
           // not in JSON : we need to verify it and then decode it.
           getUserInfo: async (tokens) => {
+            try {
+              assertProconnectMfaAcrInIdToken(tokens.idToken);
+            } catch (error) {
+              if (error instanceof ProconnectMfaRequiredError) {
+                return null;
+              }
+              throw error;
+            }
             if (!tokens.accessToken) {
               return null;
             }

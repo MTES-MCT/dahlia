@@ -12,6 +12,7 @@ export function ProConnectLoginButton() {
         signIn.social({
           provider: "proconnect",
           callbackURL: "/case_files",
+          errorCallbackURL: "/connexion",
         })
       }
     />
