@@ -34,43 +34,43 @@ function csvLine(cells: (string | null | undefined)[]): string {
   return cells.map(csvCell).join(",");
 }
 
-// Whole CSV document. The leading BOM keeps the accents readable in Excel.
-export function csvDocument(rows: (string | null | undefined)[][]): string {
-  return `\ufeff${rows.map(csvLine).join("\n")}\n`;
-}
-
 // Render the whole classification run as a CSV document: first the classified
 // case files — same content as the `[dry-run] <number>: <title>, <changes>
 // (<rules>)` log lines, one column per field — then every case file the rules
-// said nothing about, with number, title and status filled in.
+// said nothing about, with number, title and status filled in. A leading BOM
+// keeps the accents readable when opened in Excel.
 export function toClassificationCsv(
   changes: readonly ClassificationChange[],
   unmatched: readonly UnmatchedCaseFile[] = [],
 ): string {
-  const rows: (string | null | undefined)[][] = [CSV_HEADER];
+  const lines = [csvLine(CSV_HEADER)];
   for (const change of changes) {
-    rows.push([
-      change.jurisdictionCode,
-      change.caseFileNumber,
-      change.title,
-      change.status,
-      change.update.litigationType,
-      change.update.rightType,
-      change.update.summary,
-      change.ruleIds.join(" + "),
-    ]);
+    lines.push(
+      csvLine([
+        change.jurisdictionCode,
+        change.caseFileNumber,
+        change.title,
+        change.status,
+        change.update.litigationType,
+        change.update.rightType,
+        change.update.summary,
+        change.ruleIds.join(" + "),
+      ]),
+    );
   }
   for (const caseFile of unmatched) {
-    rows.push([
-      caseFile.jurisdictionCode,
-      caseFile.caseFileNumber,
-      caseFile.title,
-      caseFile.status,
-      "",
-      "",
-      "",
-      "",
-    ]);
+    lines.push(
+      csvLine([
+        caseFile.jurisdictionCode,
+        caseFile.caseFileNumber,
+        caseFile.title,
+        caseFile.status,
+        "",
+        "",
+        "",
+        "",
+      ]),
+    );
   }
-  return csvDocument(rows);
+  return `﻿${lines.join("\n")}\n`;
 }

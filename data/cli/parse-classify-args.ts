@@ -1,6 +1,4 @@
-import { LitigationType } from "@prisma/client";
 import type { ClassifyCaseFilesOptions } from "../classification/classify-case-files";
-import type { Reclassification } from "../classification/reclassify-case-files";
 import { parseDivisionIds } from "./parse-args";
 
 export const CLASSIFY_USAGE = `Usage: pnpm classify:case-files -- --jurisdiction <code> [options]
@@ -9,8 +7,6 @@ export const CLASSIFY_USAGE = `Usage: pnpm classify:case-files -- --jurisdiction
   --all-jurisdictions              Traite tous les dossiers, toutes juridictions confondues.
   --legalEntityDivisionIds <ids>   Filtre de divisions, séparées par des virgules.
   --overwrite                      Réécrit aussi les caractéristiques déjà renseignées.
-  --reclassify <ancien>:<nouveau>  Corrige seulement les dossiers classés <ancien> par une règle et que les
-                                   règles actuelles classent <nouveau> (ex. INJONCTION:REFERE).
   --dry-run                        Affiche ce qui serait écrit, sans rien modifier.
   --verbose                        Affiche une ligne par dossier modifié.
   --export-csv <fichier>           Écrit le résultat (un dossier par ligne) dans un fichier CSV.
@@ -19,28 +15,10 @@ export const CLASSIFY_USAGE = `Usage: pnpm classify:case-files -- --jurisdiction
 export interface ClassifyCliArgs extends ClassifyCaseFilesOptions {
   // Path of the CSV report to write; undefined when --export-csv is absent.
   exportCsv?: string;
-  // Targeted correction run instead of the usual classification.
-  reclassify?: Reclassification;
   // True when --help was asked, or when neither --jurisdiction nor
   // --all-jurisdictions was given (guard against classifying every
   // jurisdiction by accident).
   help: boolean;
-}
-
-function isLitigationType(value: string | undefined): value is LitigationType {
-  return value !== undefined && Object.hasOwn(LitigationType, value);
-}
-
-// Throws rather than falling back: ignoring a mistyped value would launch the
-// usual classification, which writes to other case files.
-function parseReclassification(value: string | undefined): Reclassification {
-  const [from, to, ...rest] = (value ?? "").split(":");
-  if (!isLitigationType(from) || !isLitigationType(to) || from === to || rest.length > 0) {
-    throw new Error(
-      `--reclassify attend <ancien>:<nouveau>, parmi ${Object.keys(LitigationType).join(", ")}`,
-    );
-  }
-  return { from, to };
 }
 
 // Parse process.argv for the standalone classification CLI. Pure function: no
@@ -67,8 +45,6 @@ export function parseClassifyArgs(argv: string[] = process.argv): ClassifyCliArg
       args.legalEntityDivisionIds = parseDivisionIds(argv[++i]);
     } else if (arg === "--overwrite") {
       args.overwrite = true;
-    } else if (arg === "--reclassify") {
-      args.reclassify = parseReclassification(argv[++i]);
     } else if (arg === "--dry-run") {
       args.dryRun = true;
     } else if (arg === "--verbose") {
@@ -80,9 +56,6 @@ export function parseClassifyArgs(argv: string[] = process.argv): ClassifyCliArg
     }
   }
 
-  if (args.reclassify && args.overwrite) {
-    throw new Error("--reclassify et --overwrite sont incompatibles");
-  }
   if (allJurisdictions) args.jurisdiction = undefined;
   if (!allJurisdictions && !args.jurisdiction) args.help = true;
 

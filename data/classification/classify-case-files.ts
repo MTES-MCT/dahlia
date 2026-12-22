@@ -127,27 +127,7 @@ export function fieldChangesOf(
   );
 }
 
-// Columns behind `CaseFileClassificationState`, and the scan order: shared with
-// the targeted reclassification so both feed the engine the same input.
-export const CLASSIFICATION_SELECT = {
-  jurisdictionCode: true,
-  caseFileNumber: true,
-  title: true,
-  litigationType: true,
-  rightType: true,
-  summary: true,
-  lastStatus: { select: { label: true } },
-  lastDecisionReading: { select: { nature: true, operativePart: true } },
-} satisfies Prisma.CaseFileSelect;
-
-export const CLASSIFICATION_ORDER = [
-  { caseFileNumber: "asc" },
-  { jurisdictionCode: "asc" },
-] satisfies Prisma.CaseFileOrderByWithRelationInput[];
-
-export function caseFilesWhere(
-  options: Pick<ClassifyCaseFilesOptions, "jurisdiction" | "legalEntityDivisionIds">,
-): Prisma.CaseFileWhereInput {
+function caseFilesWhere(options: ClassifyCaseFilesOptions): Prisma.CaseFileWhereInput {
   // A case file without a title carries no text to classify: skip it entirely
   // so it neither gets scanned nor pollutes the unmatched sample.
   const where: Prisma.CaseFileWhereInput = {
@@ -173,8 +153,17 @@ export async function classifyCaseFiles(
   const rules = options.rules ?? DEFAULT_RULES;
   const caseFiles = await prisma.caseFile.findMany({
     where: caseFilesWhere(options),
-    select: CLASSIFICATION_SELECT,
-    orderBy: CLASSIFICATION_ORDER,
+    select: {
+      jurisdictionCode: true,
+      caseFileNumber: true,
+      title: true,
+      litigationType: true,
+      rightType: true,
+      summary: true,
+      lastStatus: { select: { label: true } },
+      lastDecisionReading: { select: { nature: true, operativePart: true } },
+    },
+    orderBy: [{ caseFileNumber: "asc" }, { jurisdictionCode: "asc" }],
   });
 
   const stats: ClassifyCaseFilesStats = {

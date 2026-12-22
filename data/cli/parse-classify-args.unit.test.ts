@@ -64,32 +64,4 @@ describe("parseClassifyArgs", () => {
   it("--help wins over a valid invocation", () => {
     expect(parseClassifyArgs(argv("--jurisdiction", "TA069", "--help")).help).toBe(true);
   });
-
-  it("reads the targeted correction", () => {
-    expect(
-      parseClassifyArgs(argv("--jurisdiction", "TA034", "--reclassify", "INJONCTION:REFERE"))
-        .reclassify,
-    ).toEqual({ from: "INJONCTION", to: "REFERE" });
-  });
-
-  it.each([
-    "INJONCTION",
-    "INJONCTION:REFERES",
-    "REFERE:REFERE",
-    "INJONCTION:REFERE:DALO",
-    "toString:REFERE",
-  ])("refuses the invalid correction %s instead of running the usual classification", (value) => {
-    expect(() => parseClassifyArgs(argv("--jurisdiction", "TA034", "--reclassify", value))).toThrow(
-      /--reclassify attend/,
-    );
-  });
-
-  it("refuses --reclassify without a value or with --overwrite", () => {
-    expect(() => parseClassifyArgs(argv("--jurisdiction", "TA034", "--reclassify"))).toThrow();
-    expect(() =>
-      parseClassifyArgs(
-        argv("--jurisdiction", "TA034", "--reclassify", "INJONCTION:REFERE", "--overwrite"),
-      ),
-    ).toThrow(/incompatibles/);
-  });
 });

@@ -4,11 +4,6 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { toClassificationCsv } from "../classification/classification-csv";
 import { classifyCaseFiles, logClassificationStats } from "../classification/classify-case-files";
-import {
-  logReclassifyStats,
-  reclassifyCaseFiles,
-  toReclassificationCsv,
-} from "../classification/reclassify-case-files";
 import { CLASSIFY_USAGE, parseClassifyArgs } from "./parse-classify-args";
 
 // CLI entrypoint: classify the case files of a jurisdiction from their scraped
@@ -25,10 +20,6 @@ async function main(): Promise<number> {
   console.log("  - jurisdiction:", args.jurisdiction ?? "(toutes)");
   console.log("  - legalEntityDivisionIds:", args.legalEntityDivisionIds);
   console.log("  - overwrite:", args.overwrite);
-  console.log(
-    "  - reclassify:",
-    args.reclassify ? `${args.reclassify.from} → ${args.reclassify.to}` : "(non)",
-  );
   console.log("  - dryRun:", args.dryRun);
   console.log("  - exportCsv:", args.exportCsv ?? "(non)");
   console.log("--------------------------------------------------");
@@ -37,15 +28,6 @@ async function main(): Promise<number> {
   const prisma = new PrismaClient({ adapter });
 
   try {
-    if (args.reclassify) {
-      const stats = await reclassifyCaseFiles(prisma, { ...args, ...args.reclassify });
-      logReclassifyStats(stats, args.dryRun);
-      if (args.exportCsv) {
-        writeFileSync(args.exportCsv, toReclassificationCsv(stats), "utf8");
-        console.log(`→ Export CSV : ${stats.caseFiles.length} dossiers dans ${args.exportCsv}`);
-      }
-      return 0;
-    }
     const stats = await classifyCaseFiles(prisma, args);
     logClassificationStats(stats, args.dryRun);
     if (args.exportCsv) {
