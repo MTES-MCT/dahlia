@@ -145,13 +145,10 @@ export async function upsertCaseFileActorsFromApi(
   });
 
   await prisma.actorRepresentation.deleteMany({ where: key });
-  for (const link of representationLinks) {
-    await prisma.actorRepresentation.create({
-      data: {
-        ...key,
-        representedActorId: link.representedActorId,
-        representativeActorId: link.representativeActorId,
-      },
-    });
-  }
+  // Two syncs of the same case file can overlap (reload, second tab, another
+  // agent), and Télérecours may list the same link twice: skip existing links.
+  await prisma.actorRepresentation.createMany({
+    data: representationLinks.map((link) => ({ ...key, ...link })),
+    skipDuplicates: true,
+  });
 }
