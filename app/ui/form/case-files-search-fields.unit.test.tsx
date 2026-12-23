@@ -180,6 +180,42 @@ describe("CaseFilesSearchFields", () => {
   });
 });
 
+describe("CaseFilesSearchFields (dates)", () => {
+  afterEach(cleanup);
+
+  const DATE_FIELDS: FacetField[] = [
+    { key: "recu-depuis", label: "Reçu à partir du", inputType: "date" },
+  ];
+
+  function renderDateFields(initialQuery: string) {
+    return render(
+      <CaseFilesSearchFields
+        initialQuery={initialQuery}
+        facetFields={DATE_FIELDS}
+        name="dahliaq"
+      />,
+    );
+  }
+
+  it("saisit la date dans un champ date natif et l'ajoute à la requête", () => {
+    const { container } = renderDateFields("");
+    const input = field("Reçu à partir du") as HTMLInputElement;
+
+    expect(input.type).toBe("date");
+    fireEvent.change(input, { target: { value: "2026-01-01" } });
+
+    expect(container.querySelector<HTMLInputElement>('input[name="dahliaq"]')?.value).toBe(
+      "recu-depuis:2026-01-01",
+    );
+  });
+
+  it("affiche la date du filtre actif au format français", () => {
+    renderDateFields("recu-depuis:2026-01-31");
+
+    expect(screen.getByText("Reçu à partir du : 31/01/2026")).toBeTruthy();
+  });
+});
+
 describe("readFieldValues / buildQuery (tags)", () => {
   const TAGS: CaseFileTagView[] = [
     { id: 1, label: "Urgent", color: "red" },

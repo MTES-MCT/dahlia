@@ -14,6 +14,7 @@ import {
   parseSearchQuery,
   serializeSearch,
   type DossierFacetKey,
+  type FacetKey,
 } from "@/app/lib/case-file-search";
 import { type CaseFileTagView } from "@/app/lib/case-file-tags";
 import { resolveFacetFieldValue, type FacetField } from "@/app/ui/button/column-filter-button";
@@ -38,7 +39,9 @@ const SELECT_CLASSES = clsx("w-auto!", "max-w-full");
 const TEXT_INPUT_CLASSES = "max-w-80";
 const FACET_INPUT_CLASSES: Partial<Record<string, string>> = {
   dossier: "max-w-60",
-} satisfies Partial<Record<DossierFacetKey, string>>;
+  "recu-depuis": "max-w-60",
+  "recu-jusqua": "max-w-60",
+} satisfies Partial<Record<FacetKey, string>>;
 
 type FieldValues = {
   freeText: string;
@@ -139,8 +142,10 @@ export function activeFilters(
       }));
     }
     const value = (values.facets[field.key] ?? "").trim();
+    // yyyy-mm-dd → dd/mm/yyyy
+    const displayed = field.inputType === "date" ? value.split("-").reverse().join("/") : value;
     return value
-      ? [{ id: field.key, label: `${field.label} : ${value}`, facetKey: field.key }]
+      ? [{ id: field.key, label: `${field.label} : ${displayed}`, facetKey: field.key }]
       : [];
   });
 }
@@ -287,7 +292,7 @@ export function CaseFilesSearchFields({
                     nativeInputOrTextArea: FACET_INPUT_CLASSES[field.key] ?? TEXT_INPUT_CLASSES,
                   }}
                   nativeInputProps={{
-                    type: "search",
+                    type: field.inputType ?? "search",
                     value: values.facets[field.key] ?? "",
                     onChange: (event) => setFacet(field.key, event.target.value),
                   }}
