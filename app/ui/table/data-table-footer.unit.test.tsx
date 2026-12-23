@@ -72,7 +72,7 @@ describe("DataTableFooter", () => {
       />,
     );
 
-    const page2Link = screen.getByRole("link", { name: "2" });
+    const page2Link = screen.getByRole("link", { name: "Page 2" });
     const href = page2Link.getAttribute("href") ?? "";
     expect(href).toContain("pcPage=2");
     expect(href).toContain("pcSort=date");
@@ -91,7 +91,7 @@ describe("DataTableFooter", () => {
       />,
     );
 
-    const page2Link = screen.getByRole("link", { name: "2" });
+    const page2Link = screen.getByRole("link", { name: "Page 2" });
     expect(page2Link.getAttribute("href")).toContain("groupe=termine");
   });
 

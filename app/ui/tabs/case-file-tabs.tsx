@@ -36,6 +36,12 @@ import {
   getQualificationReviewState,
 } from "@/app/lib/case-file-qualification";
 import { toCaseFileTagViews, type CaseFileTagView } from "@/app/lib/case-file-tags";
+import {
+  interpretationMetadataFields,
+  pieceDahliaBadgeKind,
+  type PieceDahliaBadge,
+} from "@/app/lib/piece-interpretation";
+import { type CaseFilePiece } from "@/app/lib/data/attached-files";
 
 type Props = {
   caseFile: NonNullable<CaseFileDetail>;
@@ -84,6 +90,13 @@ const HISTORIQUE_COLUMNS: DataTableColumn<CaseFileEventListRow>[] = [
   },
 ];
 
+// Admin badge of a pièce typed by DAHLIA, with its DocumentIA metadata.
+function pieceDahliaBadge(piece: CaseFilePiece): PieceDahliaBadge | null {
+  const kind = pieceDahliaBadgeKind(piece.dahliaType);
+  if (!kind) return null;
+  return { kind, fields: interpretationMetadataFields(piece.interpretation?.metadata) };
+}
+
 export async function CaseFileTabs({
   caseFile,
   tab,
@@ -111,7 +124,15 @@ export async function CaseFileTabs({
     tab === "synthese" ? fetchRequetePiece(caseFileKey) : null,
     tab === "synthese" ? fetchComedDecisions(caseFileKey) : null,
     tab === "pieces"
-      ? fetchCaseFilePiecesFiltered(caseFileKey, PIECES_DEFAULT_SORT_BY, PIECES_DEFAULT_ORDER, null)
+      ? fetchCaseFilePiecesFiltered(
+          caseFileKey,
+          PIECES_DEFAULT_SORT_BY,
+          PIECES_DEFAULT_ORDER,
+          null,
+          {
+            withInterpretation: isAdmin,
+          },
+        )
       : null,
     tab === "historique" ? fetchCaseFileEventsTableData(caseFileKey, searchParams) : null,
     tab === "debug" && showDebugTab ? fetchCaseFileDebugSnapshot(caseFileKey) : null,
@@ -132,6 +153,7 @@ export async function CaseFileTabs({
       typeLabel: piece.fileTypeLabel,
       fileFamilyTypeCode: piece.fileFamilyTypeCode,
       eventDate: formatDateFr(piece.eventCreationDate),
+      dahliaBadge: isAdmin ? pieceDahliaBadge(piece) : null,
       dataUrl: `${caseFilePath}/pieces/${encodeURIComponent(piece.encodedFileId)}/data`,
       // Outside production the data route serves a mocked PDF regardless of the
       // real pièce type, so the viewer must render it as a PDF.

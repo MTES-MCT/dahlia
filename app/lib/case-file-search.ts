@@ -47,6 +47,13 @@ export const COM_DALO_FACET_FIELD = {
   hint: `Saisir « ${EMPTY_FACET_VALUE} » pour les dossiers sans numéro`,
 } as const;
 
+// Reception date facets (`recu-depuis:<yyyy-mm-dd>` / `recu-jusqua:<yyyy-mm-dd>`):
+// both days are included, each bound is optional.
+export const DEPOSIT_DATE_FACET_FIELDS = [
+  { key: "recu-depuis", label: "Reçu à partir du", inputType: "date" },
+  { key: "recu-jusqua", label: "Reçu jusqu'au", inputType: "date" },
+] as const;
+
 export const FACET_KEYS = [
   ...DOSSIER_FACET_FIELDS.map((field) => field.key),
   STATUS_FACET_FIELD.key,
@@ -54,6 +61,7 @@ export const FACET_KEYS = [
   RIGHT_TYPE_FACET_FIELD.key,
   LITIGATION_TYPE_FACET_FIELD.key,
   COM_DALO_FACET_FIELD.key,
+  ...DEPOSIT_DATE_FACET_FIELDS.map((field) => field.key),
 ] as const;
 
 export type FacetKey = (typeof FACET_KEYS)[number];
@@ -61,6 +69,8 @@ export type FacetKey = (typeof FACET_KEYS)[number];
 export type FacetField = {
   key: string;
   label: string;
+  // Native date input (yyyy-mm-dd value) instead of a text one.
+  inputType?: "date";
   // When set, the value is picked from these options (select) instead of typed.
   options?: readonly string[];
   // Other accepted spellings of an option (alias → option), e.g. short labels.

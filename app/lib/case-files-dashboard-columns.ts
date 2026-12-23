@@ -21,10 +21,12 @@ import {
 } from "@/app/lib/case-file-format";
 import {
   COM_DALO_FACET_FIELD,
+  DEPOSIT_DATE_FACET_FIELDS,
   DOSSIER_FACET_FIELDS,
   LITIGATION_TYPE_FACET_FIELD,
   RIGHT_TYPE_FACET_FIELD,
   STATUS_FACET_FIELD,
+  type FacetField,
 } from "@/app/lib/case-file-search";
 import { type SortOrder } from "@/app/lib/table-sort";
 
@@ -78,13 +80,7 @@ export type CaseFileDashboardColumnDef = {
   label: string;
   sortable?: boolean;
   defaultOrder?: SortOrder;
-  facetFields?: readonly {
-    key: string;
-    label: string;
-    options?: readonly string[];
-    optionAliases?: Readonly<Record<string, string>>;
-    hint?: string;
-  }[];
+  facetFields?: readonly FacetField[];
   width?: string;
   exportValue: (row: CaseFileDashboardRow) => string;
 };
@@ -118,6 +114,7 @@ export const CASE_FILES_DASHBOARD_COLUMNS: CaseFileDashboardColumnDef[] = [
     key: "depositDate",
     label: "Date de réception",
     sortable: true,
+    facetFields: DEPOSIT_DATE_FACET_FIELDS,
     width: "14%",
     exportValue: (caseFile) => formatDateFr(caseFile.depositDate),
   },
@@ -154,6 +151,13 @@ function exportOtherActors(caseFile: CaseFileDashboardRow): string {
 // the Dossier cell, the memory-deadline source shown as a badge, and the
 // classification / actors otherwise only visible in the synthèse tab.
 export const CASE_FILES_EXPORT_COLUMNS: CaseFileDashboardColumnDef[] = [
+  // The Dossier cell mixes the number with the parties' names: the bare number
+  // comes first so the spreadsheet can be matched against other files.
+  {
+    key: "caseFileNumberOnly",
+    label: "N° de dossier",
+    exportValue: (caseFile) => caseFile.caseFileNumber,
+  },
   ...CASE_FILES_DASHBOARD_COLUMNS,
   {
     key: "memoryDeadlineSource",

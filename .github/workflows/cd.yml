@@ -37,7 +37,7 @@ jobs:
           known-host: ssh.osc-secnum-fr1.scalingo.com
 
   update_release_draft:
-    needs: [deploy_to_preprod]
+    needs: [ci]
     permissions:
       contents: write
     runs-on: ubuntu-slim

@@ -91,6 +91,52 @@ describe("interpretComedDecisions with apply", () => {
     expect(stats.applied).toMatchObject({ piecesTyped: 3 });
   });
 
+  it("runs the DocumentIA executions of a case file concurrently", async () => {
+    const client = fakeTelerecoursClient({
+      downloadFile: vi.fn().mockResolvedValue({ data: PDF }),
+    });
+    // Each execution stays pending until released: A2 can only start if A1
+    // was not awaited first.
+    const release: (() => void)[] = [];
+    vi.mocked(documentIa.interpret).mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          release.push(() =>
+            resolve({
+              status: "SUCCESS",
+              executionId: "exec",
+              result: {
+                classification: {
+                  document_type: "decision_comed",
+                  confidence: 0.9,
+                  explanation: "",
+                },
+              },
+            }),
+          ),
+        ),
+    );
+
+    const run = interpretComedDecisions(prisma, {
+      filter: {},
+      force: false,
+      documentIa,
+      getTelerecoursClient: () => client,
+      rateLimitMs: 0,
+    });
+
+    await vi.waitFor(() => expect(release).toHaveLength(2));
+    // B1 (next case file) waits for case file 2500001 to be done.
+    expect(documentIa.interpret).toHaveBeenCalledTimes(2);
+    release.splice(0).forEach((done) => done());
+    await vi.waitFor(() => expect(release).toHaveLength(1));
+    release[0]!();
+
+    const stats = await run;
+    expect(stats.confirmed).toBe(3);
+    expect(prisma.attachedFileInterpretation.upsert).toHaveBeenCalledTimes(3);
+  });
+
   it("keeps going when the report of one case file fails", async () => {
     // The report of the first case file fails.
     prisma.attachedFile.updateMany.mockRejectedValueOnce(new Error("db down"));

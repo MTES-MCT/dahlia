@@ -1,8 +1,9 @@
 import { PrismaClient } from "@prisma/client";
 import { TelerecoursClient } from "../telerecours/client.interface";
 import { phaseA0 } from "./phase-a0-status-catalog";
-import { phaseA, reconcileDeleted } from "./phase-a-list";
+import { findAbsentFromPhaseAList, reconcileAbsentWithAll, phaseA } from "./phase-a-list";
 import { phaseB } from "./phase-b-enrich";
+import { phaseB5 } from "./phase-b5-enrich-reconciled";
 import { phaseC } from "./phase-c-related";
 import { phaseD } from "./phase-d-classify";
 import { phaseE } from "./phase-e-document-ia";
@@ -56,9 +57,10 @@ export interface ScrapeDeps {
   documentIa?: DocumentIaClient;
 }
 
-// Orchestrate the full scrape: A.0 (status catalogue) → A (list) → A.5
-// (reconcile) → B (enrich) → C (related links) → D (classification, opt-in)
-// → E (DocumentIA interpretation of COMED decisions, opt-in).
+// Orchestrate the full scrape: A.0 (status catalogue) → A (list) →
+// reconcile (A.5 if --all, else B.5) → B (enrich) → C (related links)
+// → D (classification, opt-in) → E (DocumentIA interpretation of COMED
+// decisions, opt-in).
 // Returns a process exit code (0 ok, 1 when some list pages failed, 2 when
 // nothing was scraped).
 export async function runScrape(args: Args, deps: ScrapeDeps): Promise<number> {
@@ -75,11 +77,16 @@ export async function runScrape(args: Args, deps: ScrapeDeps): Promise<number> {
   // soft-delete dossiers that still exist in Telerecours.
   if (a.failedPages.length > 0) {
     console.error(
-      `⚠ Phase A.5 ignorée : la liste est incomplète ` +
+      `⚠ Réconciliation ignorée : la liste est incomplète ` +
         `(${a.failedPages.length} page(s) en erreur).`,
     );
+  } else if (args.all) {
+    await reconcileAbsentWithAll(args, a.seen, deps);
+  } else if (args.enrich !== "none") {
+    const absent = await findAbsentFromPhaseAList(args, a.seen, deps);
+    await phaseB5(args, absent, deps);
   } else {
-    await reconcileDeleted(args, a.seen, deps);
+    console.log("→ --enrich none : phase B.5 ignorée (pas d'enrichissement des absents).");
   }
 
   if (args.enrich !== "none") {

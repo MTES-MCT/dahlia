@@ -8,7 +8,7 @@ Webapp beta.gouv.fr d'aide au traitement des contentieux du droit au logement et
 - **TypeScript** strict, alias `@/*` → racine du repo
 - **Prisma 7** + Postgres via driver adapter `@prisma/adapter-pg` (`pg`)
 - **DSFR** via `@codegouvfr/react-dsfr` (Système de Design de l'État) + Tailwind v4
-- **pnpm** (Node 24, cf. `.tools-version`), **Vitest** (jsdom)
+- **pnpm** (Node 26, cf. `engines` dans `package.json` pour Scalingo et `.tools-version` pour la CI), **Vitest** (jsdom)
 
 ## Commandes
 
@@ -65,6 +65,8 @@ applique aussitôt et échoue avant qu'on puisse corriger le SQL.
 ### Import de données
 
 `pnpm scrape:telerecours` : scrape l'API Télérecours et **upsert** en base. Options, `.env`, phases A.0→E et exemples : [`docs/cli/scrape-telerecours.md`](docs/cli/scrape-telerecours.md). Index CLI : [`docs/cli/README.md`](docs/cli/README.md). Identifiants : `<JURIDICTION>_TELERECOURS_USERNAME/PASSWORD` dans `.env`.
+
+Réconciliation (liste phase A complète) : `--all` → A.5 soft-delete des absents ; sans `--all` et `enrich≠none` → B.5 (enrichissement des absents de la liste en cours, visible si succès) ; `--enrich none` → pas de B.5. Détail : fiche scrape.
 
 **`--jurisdiction` des scripts CLI de `data/`** : désigne toujours une **juridiction Dahlia** (`Jurisdiction.shortName` : `TA069`, `TA069bis`…), jamais un code tribunal. Elle détermine trois choses :
 
@@ -145,21 +147,13 @@ Tous les commentaires dans les fichiers de la base de code doivent être rédig�
 Configuration dans `.agents/` (`.claude` est un lien vers ce dossier) : `settings.json` (permissions, hooks), `hooks/`, `skills/`, `agents/`.
 Le même harnais sert à **Cursor** : `.cursor/hooks.json` branche les mêmes scripts, `.cursorignore` masque les secrets et les données, et `.cursor/agents/` contient les variantes Cursor des sous-agents. Les skills sont lus directement dans `.agents/skills/`. Résumé complet : [`docs/guides/ai-harness.md`](docs/guides/ai-harness.md). Index documentation : [`docs/README.md`](docs/README.md).
 
-### Git : périmètre humain
-
-**Commit et push sont réservés au développeur**, pas à l'agent IA (agent principal ni sous-agents). L'agent ne lance jamais `git commit` ni `git push` (y compris `--amend`, force push, tags sur le remote). Il ne propose pas de committer à la place de l'humain.
-
-Ce que l'agent peut faire : modifier le code, résumer les changements, suggérer un message de commit ou une description de PR, et utiliser Git **en lecture seule** (`git status`, `git diff`, `git log`, `git show`, …). Le développeur stage, committe et pousse lui-même ; la CI et le hook `pre-commit` s'appliquent à ce moment-là.
-
-`guard-bash.sh` bloque `git commit` et `git push` pour renforcer cette règle.
-
 ### Hooks automatiques
 
 Ces contrôles tournent déjà : inutile de les relancer à la main.
 
 - `post-edit.sh` : prettier et eslint sur chaque fichier modifié.
 - `guard-read.sh` (Cursor uniquement) : refuse la lecture des mêmes chemins que `.cursorignore` / `permissions.deny` Read dans `settings.json` (`.env*`, `tmp/`, `webapp_dbdata/`). Sous Claude Code : `deny` uniquement (pas de hook Read).
-- `guard-bash.sh` : bloque l'accès à `.env`, la lecture shell de `tmp/` et `webapp_dbdata/`, l'exfiltration, les commandes destructrices, **`git commit` / `git push` (périmètre humain)** et les migrations parasites sur les colonnes générées.
+- `guard-bash.sh` : bloque l'accès à `.env`, la lecture shell de `tmp/` et `webapp_dbdata/`, l'exfiltration, les commandes destructrices et les migrations parasites sur les colonnes générées.
 - Sous Cursor, `pnpm db:migrate` est bloqué par `guard-bash.sh` ; sous Claude, le `PreToolUse` Bash doit être branché sur ce script (pas seulement l’allow-list).
 - `stop-check.sh` : `tsc` et les tests unitaires liés en fin de tour, puis la boucle d'apprentissage.
 

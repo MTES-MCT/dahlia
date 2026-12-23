@@ -164,9 +164,15 @@ async function loadDoneInterpretations(
   return done;
 }
 
+// Fields of a pièce needed to download it and store its interpretation.
+type InterpretedPiece = Pick<
+  ComedDecision,
+  "jurisdictionCode" | "caseFileNumber" | "encodedFileId" | "fileName"
+>;
+
 async function saveInterpretation(
   prisma: PrismaClient,
-  decision: ComedDecision,
+  decision: InterpretedPiece,
   workflowId: string,
   outcome: InterpretationOutcome,
 ): Promise<void> {
@@ -182,20 +188,55 @@ async function saveInterpretation(
   });
 }
 
+function failedOutcome(error: unknown): InterpretationOutcome {
+  return { status: "FAILED", errorMessage: describeError(error) };
+}
+
+// Download the pièce (awaited, so Télérecours downloads stay sequential), then
+// start its DocumentIA execution without waiting for it: the returned promise
+// settles with the outcome and never rejects.
+async function startInterpretation(
+  decision: InterpretedPiece,
+  telerecours: TelerecoursClient,
+  shortName: string,
+  documentIa: DocumentIaClient,
+): Promise<{ outcome: Promise<InterpretationOutcome> }> {
+  try {
+    const file = await telerecours.downloadFile(decision.encodedFileId, shortName);
+    const mimeType = detectMimeType(file.data, file.mimeType);
+    const reason = unsupportedFileReason(file.data, mimeType);
+    if (reason) {
+      return { outcome: Promise.resolve({ status: "SKIPPED", errorMessage: reason }) };
+    }
+    return {
+      outcome: interpretFile(decision, file.data, file.fileName, mimeType!, documentIa).catch(
+        failedOutcome,
+      ),
+    };
+  } catch (error) {
+    return { outcome: Promise.resolve(failedOutcome(error)) };
+  }
+}
+
 async function interpretOne(
-  decision: ComedDecision,
+  decision: InterpretedPiece,
   telerecours: TelerecoursClient,
   shortName: string,
   documentIa: DocumentIaClient,
 ): Promise<InterpretationOutcome> {
-  const file = await telerecours.downloadFile(decision.encodedFileId, shortName);
-  const mimeType = detectMimeType(file.data, file.mimeType);
-  const reason = unsupportedFileReason(file.data, mimeType);
-  if (reason) {
-    return { status: "SKIPPED", errorMessage: reason };
-  }
+  const { outcome } = await startInterpretation(decision, telerecours, shortName, documentIa);
+  return outcome;
+}
+
+async function interpretFile(
+  decision: InterpretedPiece,
+  data: Buffer,
+  fileName: string | undefined,
+  mimeType: string,
+  documentIa: DocumentIaClient,
+): Promise<InterpretationOutcome> {
   const execution = await documentIa.interpret(
-    { data: file.data, fileName: file.fileName ?? decision.fileName, mimeType: mimeType! },
+    { data, fileName: fileName ?? decision.fileName, mimeType },
     {
       documentTypes: COMED_DOCUMENT_TYPES,
       metadata: {
@@ -261,25 +302,34 @@ export async function interpretComedDecisions(
 
   let index = 0;
   for (const [key, group] of byCaseFile) {
+    // Batch per case file: its pièces are downloaded one by one, but their
+    // DocumentIA executions run concurrently (the API takes one file per
+    // execution); results are saved once all of them have settled.
+    // ponytail: concurrency capped by the pièces of one case file, add a pool
+    // across case files if DocumentIA throughput allows it (300 req/min per key).
+    const started: {
+      decision: ComedDecision;
+      label: string;
+      outcome: Promise<InterpretationOutcome>;
+    }[] = [];
     for (const decision of group.filter(isTodo)) {
       index++;
       const shortName = shortNames.get(key) ?? decision.jurisdictionCode;
       const label =
         `  [${index}/${todo.length}] ${decision.jurisdictionCode} ${decision.caseFileNumber} ` +
         `${decision.fileName}`;
+      const { outcome } = await startInterpretation(
+        decision,
+        options.getTelerecoursClient(shortName),
+        shortName,
+        options.documentIa,
+      );
+      started.push({ decision, label, outcome });
+      if (index < todo.length && rateLimitMs > 0) await sleep(rateLimitMs);
+    }
 
-      let outcome: InterpretationOutcome;
-      try {
-        outcome = await interpretOne(
-          decision,
-          options.getTelerecoursClient(shortName),
-          shortName,
-          options.documentIa,
-        );
-      } catch (error) {
-        outcome = { status: "FAILED", errorMessage: describeError(error) };
-      }
-
+    for (const { decision, label, outcome: pending } of started) {
+      const outcome = await pending;
       try {
         await saveInterpretation(prisma, decision, options.documentIa.workflowId, outcome);
       } catch (error) {
@@ -308,8 +358,6 @@ export async function interpretComedDecisions(
         stats.notComed++;
         console.log(`${label} → pas une décision COMED (${outcome.documentType ?? "inconnu"})`);
       }
-
-      if (index < todo.length && rateLimitMs > 0) await sleep(rateLimitMs);
     }
 
     if (options.apply && stats.applied) {
@@ -333,6 +381,49 @@ export async function interpretComedDecisions(
 
   stats.multipleDecisionCaseFiles = [...confirmedByCaseFile.values()].filter((n) => n > 1).length;
   return stats;
+}
+
+export type ReinterpretPieceResult = {
+  status: InterpretationOutcome["status"];
+  documentType: string | null;
+  errorMessage: string | null;
+};
+
+// Re-run DocumentIA on a single pièce, whatever its stored interpretation, then
+// copy its case file's confirmed decisions onto it (overwrite, like
+// --force-document-ia). Used by the admin button of the pièces workspace; the
+// caller is responsible for the access checks.
+export async function reinterpretPiece(
+  prisma: PrismaClient,
+  piece: InterpretedPiece,
+  deps: { documentIa: DocumentIaClient; telerecours: TelerecoursClient; shortName: string },
+): Promise<ReinterpretPieceResult> {
+  let outcome: InterpretationOutcome;
+  try {
+    outcome = await interpretOne(piece, deps.telerecours, deps.shortName, deps.documentIa);
+  } catch (error) {
+    outcome = { status: "FAILED", errorMessage: describeError(error) };
+  }
+  await saveInterpretation(prisma, piece, deps.documentIa.workflowId, outcome);
+
+  if (outcome.status === "SUCCESS") {
+    await applyComedDecisions(prisma, {
+      filter: {
+        jurisdictionCode: piece.jurisdictionCode,
+        caseFile: {
+          jurisdictionCode: piece.jurisdictionCode,
+          caseFileNumber: piece.caseFileNumber,
+        },
+      },
+      overwrite: true,
+    });
+  }
+
+  return {
+    status: outcome.status,
+    documentType: outcome.documentType ?? null,
+    errorMessage: outcome.errorMessage ?? null,
+  };
 }
 
 // The run's perimeter, narrowed to one case file.

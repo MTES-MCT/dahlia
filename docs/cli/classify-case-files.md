@@ -35,21 +35,35 @@ pnpm classify:case-files -- --jurisdiction TA069
 # Recalculer et réécrire aussi les caractéristiques déjà renseignées
 pnpm classify:case-files -- --jurisdiction TA069 --overwrite
 
+# Simuler la correction des référés classés à tort en injonction, puis relire le CSV
+pnpm classify:case-files -- --jurisdiction TA034 --reclassify INJONCTION:REFERE --dry-run --export-csv audits/referes.csv
+
 # Simuler et exporter le résultat en CSV (une ligne par dossier classé)
 pnpm classify:case-files -- --jurisdiction TA069 --dry-run --export-csv audits/classification.csv
 ```
 
 ### Options du script
 
-| Option                           | Défaut     | Description                                                                                                                                                                                                                                             |
-| -------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--jurisdiction <code>`          | _(requis)_ | Code juridiction (`Jurisdiction.shortName`, ex. `TA069`). Sans lui ni `--all-jurisdictions`, le script affiche l'aide.                                                                                                                                  |
-| `--all-jurisdictions`            | `false`    | Traite tous les dossiers, toutes juridictions confondues.                                                                                                                                                                                               |
-| `--legalEntityDivisionIds <ids>` | _(aucun)_  | Restreint le traitement à des divisions (ids séparés par des virgules).                                                                                                                                                                                 |
-| `--overwrite`                    | `false`    | Réécrit les champs déjà renseignés. Par défaut, seuls les champs vides sont remplis : la saisie utilisateur est intacte.                                                                                                                                |
-| `--dry-run`                      | `false`    | Affiche ce qui serait écrit, sans rien modifier.                                                                                                                                                                                                        |
-| `--verbose`                      | `false`    | Une ligne par dossier modifié (déjà implicite en `--dry-run`).                                                                                                                                                                                          |
-| `--export-csv <fichier>`         | _(aucun)_  | Écrit le résultat dans un CSV : `jurisdictionCode, caseFileNumber, title, status, litigationType, rightType, summary, rules`. Les dossiers classés d'abord, puis **tous** les non reconnus (numéro, titre et statut, colonnes de classification vides). |
+| Option                            | Défaut     | Description                                                                                                                                                                                                                                             |
+| --------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--jurisdiction <code>`           | _(requis)_ | Code juridiction (`Jurisdiction.shortName`, ex. `TA069`). Sans lui ni `--all-jurisdictions`, le script affiche l'aide.                                                                                                                                  |
+| `--all-jurisdictions`             | `false`    | Traite tous les dossiers, toutes juridictions confondues.                                                                                                                                                                                               |
+| `--legalEntityDivisionIds <ids>`  | _(aucun)_  | Restreint le traitement à des divisions (ids séparés par des virgules).                                                                                                                                                                                 |
+| `--overwrite`                     | `false`    | Réécrit les champs déjà renseignés. Par défaut, seuls les champs vides sont remplis : la saisie utilisateur est intacte.                                                                                                                                |
+| `--reclassify <ancien>:<nouveau>` | _(aucun)_  | Reprise ciblée après une correction de règle, voir ci-dessous. Incompatible avec `--overwrite`.                                                                                                                                                         |
+| `--dry-run`                       | `false`    | Affiche ce qui serait écrit, sans rien modifier.                                                                                                                                                                                                        |
+| `--verbose`                       | `false`    | Une ligne par dossier modifié (déjà implicite en `--dry-run`). Sans effet avec `--reclassify`, qui liste toujours chaque dossier.                                                                                                                       |
+| `--export-csv <fichier>`          | _(aucun)_  | Écrit le résultat dans un CSV : `jurisdictionCode, caseFileNumber, title, status, litigationType, rightType, summary, rules`. Les dossiers classés d'abord, puis **tous** les non reconnus (numéro, titre et statut, colonnes de classification vides). |
+
+**Reprise ciblée (`--reclassify`)** : par défaut une règle corrigée ne vaut que
+pour les dossiers pas encore classés, et `--overwrite` écraserait les choix des
+agents. `--reclassify INJONCTION:REFERE` ne modifie que `litigationType`, sur les
+dossiers classés `INJONCTION` par une règle et que les règles actuelles classent
+`REFERE`. Les choix des agents ne sont pas dans `field_changes` : un dossier dont
+l'origine est incertaine est listé (console et CSV, colonne `heldBack`) sans être
+modifié. Le CSV contient `jurisdictionCode, caseFileNumber, title, status, from,
+to, heldBack`. Chaque correction est tracée, donc le bloc « Qualification du
+dossier » redemande une revue.
 
 Les dossiers sans titre (`NULL` ou vide) sont ignorés : ils n'ont aucun texte à
 analyser, ils ne sont donc ni comptés ni listés dans les non-reconnus.
@@ -75,7 +89,9 @@ Référence détaillée du moteur et des règles : [../../data/classification/ru
    `summary` peut être calculé à partir des groupes de capture (ex. « Référé
    liberté » vs « Référé suspension »).
 4. L'écriture en base ne touche jamais un champ que les règles n'ont pas produit,
-   ni — sans `--overwrite` — un champ déjà renseigné.
+   ni — sans `--overwrite` — un champ déjà renseigné. Seule exception : la
+   reprise ciblée `--reclassify`, qui remplace un `litigationType` écrit par une
+   règle.
 5. Chaque champ écrit est tracé dans la table `field_changes` (`model = CaseFile`,
    `modelId` = numéro de dossier, champ, ancienne et nouvelle valeur, règle dans
    `origin`, `changedAt`), dans la
@@ -84,13 +100,13 @@ Référence détaillée du moteur et des règles : [../../data/classification/ru
 
 Les règles sont ordonnées en sections :
 
-| Section                                    | Rôle                                                                                                                                                                       |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Ni DALO ni DAHO                         | Référé liberté, hébergement d'urgence, arrêté / amende / collectivité : posent `rightType = NI_DALO_NI_DAHO` en premier, aucune autre règle ne peut alors poser DALO/DAHO. |
-| A. Type de droit                           | Absence de proposition d'hébergement → DAHO, puis acronyme explicite (`DALO`/`DAHO`) prioritaire sur le vocabulaire générique (« logement » / « hébergement »).            |
-| B. Situations ne qualifiant pas le recours | Alimentent seulement `summary` (exécution de jugement, carence en hébergement d'urgence…), avant la section C car plus informatives que le libellé du contentieux.         |
-| C. Type de contentieux                     | Marqueurs explicites : liquidation d'astreinte, référé, indemnitaire, injonction, excès de pouvoir.                                                                        |
-| D. Situations qualifiantes                 | `summary` **et** `litigationType` (refus de reconnaissance prioritaire, rejet de la commission, absence de proposition…).                                                  |
+| Section                    | Rôle                                                                                                                                                                       |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Ni DALO ni DAHO         | Référé liberté, hébergement d'urgence, arrêté / amende / collectivité : posent `rightType = NI_DALO_NI_DAHO` en premier, aucune autre règle ne peut alors poser DALO/DAHO. |
+| A. Type de droit           | Absence de proposition d'hébergement → DAHO, puis acronyme explicite (`DALO`/`DAHO`) prioritaire sur le vocabulaire générique (« logement » / « hébergement »).            |
+| B. Situations prioritaires | Référé nommé dans l'intitulé, puis exécution de jugement et carence en hébergement d'urgence : passent avant la section C, dont elles priment les marqueurs.               |
+| C. Type de contentieux     | Marqueurs explicites : liquidation d'astreinte, référé, indemnitaire, injonction, excès de pouvoir.                                                                        |
+| D. Situations qualifiantes | `summary` **et** `litigationType` (refus de reconnaissance prioritaire, rejet de la commission, absence de proposition…).                                                  |
 
 ### Ajouter une règle
 
