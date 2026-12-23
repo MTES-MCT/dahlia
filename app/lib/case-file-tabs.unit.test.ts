@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isDebugTabEnabled, parseCaseFileTab, pieceTabSuffix } from "./case-file-tabs";
+import {
+  isDebugTabEnabled,
+  isDefenseTabEnabled,
+  parseCaseFileTab,
+  pieceTabSuffix,
+} from "./case-file-tabs";
 
 describe("isDebugTabEnabled", () => {
   it("returns true when a validated admin opts in with the debug param", () => {
@@ -55,5 +60,15 @@ describe("pieceTabSuffix", () => {
 
   it("opens the pièces tab on the given pièce, URL-encoded", () => {
     expect(pieceTabSuffix("L0FU/VE+FDS==")).toBe("?tab=pieces&piece=L0FU%2FVE%2BFDS%3D%3D");
+  });
+});
+
+describe("onglet Défense", () => {
+  it("n'est ouvert que si le dossier n'est pas terminé", () => {
+    expect(isDefenseTabEnabled("En cours d'instruction")).toBe(true);
+    expect(isDefenseTabEnabled("Terminé")).toBe(false);
+    expect(parseCaseFileTab("defense", {}, false, true)).toBe("defense");
+    expect(parseCaseFileTab("defense", {}, true, false)).toBe("synthese");
+    expect(parseCaseFileTab("defense")).toBe("synthese");
   });
 });
