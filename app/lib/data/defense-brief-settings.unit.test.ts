@@ -1,10 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { fetchDefenseBriefDepartmentDetail } from "./defense-brief-settings";
+import {
+  fetchDefenseBriefConfig,
+  fetchDefenseBriefDepartmentDetail,
+} from "./defense-brief-settings";
 import { prisma } from "@/app/lib/prisma";
 
 vi.mock("@/app/lib/prisma", () => ({
   prisma: {
     department: {
+      findUnique: vi.fn(),
+    },
+    jurisdiction: {
       findUnique: vi.fn(),
     },
   },
@@ -65,5 +71,45 @@ describe("fetchDefenseBriefDepartmentDetail", () => {
     mockedFindUnique.mockResolvedValue(null);
 
     expect(await fetchDefenseBriefDepartmentDetail("zz")).toBeNull();
+  });
+});
+
+describe("fetchDefenseBriefConfig", () => {
+  const mockedFindJurisdiction = vi.mocked(prisma.jurisdiction.findUnique);
+  const EMPTY_CONFIG = {
+    court: { name: null, presidency: null, addressLines: [] },
+    departments: [],
+  };
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it("renvoie le tribunal et les départements couverts, configurés ou non", async () => {
+    mockedFindJurisdiction.mockResolvedValue({
+      ...COURT,
+      departments: [
+        { department: { code: "01", name: "Ain", defenseBriefSettings: null } },
+        { department: { code: "69", name: "Rhône", defenseBriefSettings: SETTINGS } },
+      ],
+    } as never);
+
+    expect(await fetchDefenseBriefConfig(1)).toEqual({
+      court: {
+        name: COURT.courtName,
+        presidency: COURT.courtPresidency,
+        addressLines: ["184 rue Duguesclin", "69433 Lyon Cedex 03"],
+      },
+      departments: [
+        { code: "01", name: "Ain", settings: null },
+        { code: "69", name: "Rhône", settings: SETTINGS },
+      ],
+    });
+  });
+
+  it("renvoie une configuration vide sans juridiction", async () => {
+    expect(await fetchDefenseBriefConfig(null)).toEqual(EMPTY_CONFIG);
+    expect(mockedFindJurisdiction).not.toHaveBeenCalled();
+
+    mockedFindJurisdiction.mockResolvedValue(null);
+    expect(await fetchDefenseBriefConfig(99)).toEqual(EMPTY_CONFIG);
   });
 });

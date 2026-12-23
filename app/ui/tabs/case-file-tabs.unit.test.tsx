@@ -8,6 +8,7 @@ import {
   fetchRequetePiece,
 } from "@/app/lib/data/attached-files";
 import { fetchCaseFileEventsTableData } from "@/app/lib/data/case-file-events";
+import { fetchDefenseBriefConfig } from "@/app/lib/data/defense-brief-settings";
 import { fetchRelatedCaseFiles } from "@/app/lib/data/related-case-files";
 import { fetchCaseFileDebugSnapshot, type CaseFileDetail } from "@/app/lib/data/case-files";
 import type { CaseFilePiece } from "@/app/lib/data/attached-files";
@@ -32,6 +33,13 @@ vi.mock(
 
 vi.mock("@/app/lib/data/related-case-files", () => ({
   fetchRelatedCaseFiles: vi.fn(),
+}));
+
+vi.mock("@/app/lib/data/defense-brief-settings", () => ({
+  fetchDefenseBriefConfig: vi.fn(async () => ({
+    court: { name: null, presidency: null, addressLines: [] },
+    departments: [],
+  })),
 }));
 
 vi.mock("@/app/lib/data/case-file-events", () => ({
@@ -135,7 +143,7 @@ const baseProps = {
 };
 
 async function renderCaseFileTabs(
-  props: typeof baseProps & { tab: CaseFileTabId; isAdmin?: boolean },
+  props: typeof baseProps & { tab: CaseFileTabId; isAdmin?: boolean; defenseEnabled?: boolean },
 ) {
   render(await CaseFileTabs(props));
 }
@@ -188,6 +196,14 @@ describe("CaseFileTabs", () => {
     expect(screen.getByRole("tab", { name: "Synthèse" }).getAttribute("aria-selected")).toBe(
       "true",
     );
+  });
+
+  it("affiche l'onglet Défense quand il est ouvert et charge sa configuration", async () => {
+    await renderCaseFileTabs({ ...baseProps, tab: "defense", defenseEnabled: true });
+
+    expect(screen.getByRole("tab", { name: "Défense" }).getAttribute("aria-selected")).toBe("true");
+    expect(fetchDefenseBriefConfig).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { name: "Proposition de mémoire en défense" })).toBeTruthy();
   });
 
   it("charge les dossiers liés et les pièces commentées sur la synthèse", async () => {

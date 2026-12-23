@@ -11,6 +11,7 @@ import {
   fetchComedDecisions,
   fetchRequetePiece,
 } from "@/app/lib/data/attached-files";
+import { fetchDefenseBriefConfig } from "@/app/lib/data/defense-brief-settings";
 import { fetchRelatedCaseFiles } from "@/app/lib/data/related-case-files";
 import { HISTORIQUE_FACET_KEYS, HISTORIQUE_PARAMS } from "@/app/lib/historique-table";
 import { PIECES_DEFAULT_ORDER, PIECES_DEFAULT_SORT_BY } from "@/app/lib/pieces-table";
@@ -28,6 +29,7 @@ import { RefreshCaseFileButton } from "@/app/ui/button/refresh-case-file-button"
 import { DataTable, type DataTableColumn } from "@/app/ui/table/data-table";
 import { PiecesWorkspace, type WorkspacePiece } from "@/app/ui/pieces/pieces-workspace";
 import { CaseFileInfoPanel } from "@/app/ui/case-file/case-file-info-panel";
+import { CaseFileDefensePanel } from "@/app/ui/case-file/case-file-defense-panel";
 import { CaseFileDefensePreparationPanel } from "@/app/ui/case-file/case-file-defense-preparation-panel";
 import { CaseFileQualificationPanel } from "@/app/ui/case-file/case-file-qualification-panel";
 import {
@@ -44,6 +46,8 @@ type Props = {
   // Full tag catalogue, for the qualification block of the synthèse tab.
   availableTags?: CaseFileTagView[];
   isAdmin?: boolean;
+  // See isDefenseTabEnabled: computed by the page, which also resolves the tab.
+  defenseEnabled?: boolean;
 };
 
 const HISTORIQUE_COLUMNS: DataTableColumn<CaseFileEventListRow>[] = [
@@ -90,6 +94,7 @@ export async function CaseFileTabs({
   searchParams,
   availableTags = [],
   isAdmin = false,
+  defenseEnabled = false,
 }: Props) {
   const caseFileKey = {
     jurisdictionCode: caseFile.jurisdictionCode,
@@ -104,6 +109,7 @@ export async function CaseFileTabs({
     comedDecisions,
     pieces,
     historiqueTable,
+    defenseBriefConfig,
     debugSnapshot,
   ] = await Promise.all([
     tab === "synthese" ? fetchRelatedCaseFiles(caseFileKey) : null,
@@ -114,6 +120,7 @@ export async function CaseFileTabs({
       ? fetchCaseFilePiecesFiltered(caseFileKey, PIECES_DEFAULT_SORT_BY, PIECES_DEFAULT_ORDER, null)
       : null,
     tab === "historique" ? fetchCaseFileEventsTableData(caseFileKey, searchParams) : null,
+    tab === "defense" && defenseEnabled ? fetchDefenseBriefConfig(caseFile.jurisdictionId) : null,
     tab === "debug" && showDebugTab ? fetchCaseFileDebugSnapshot(caseFileKey) : null,
   ]);
 
@@ -154,6 +161,7 @@ export async function CaseFileTabs({
         selectedTabId={tab}
         eventCount={caseFile._count.events}
         pieceCount={caseFile._count.attachedFiles}
+        showDefenseTab={defenseEnabled}
         showDebugTab={showDebugTab}
       >
         {tab === "synthese" && relatedCaseFiles && (
@@ -242,6 +250,21 @@ export async function CaseFileTabs({
               label: "Rechercher un événement",
               placeholder: "ex. « audience » ou « evenement:requête »",
             }}
+          />
+        )}
+
+        {tab === "defense" && defenseBriefConfig && (
+          <CaseFileDefensePanel
+            downloadPath={`${caseFilePath}/defense/download`}
+            litigationType={caseFile.litigationType}
+            // Only what the brief needs crosses to the client.
+            caseFile={{
+              caseFileNumber: caseFile.caseFileNumber,
+              caseFileActors: caseFile.caseFileActors.filter((link) => link.isMainClaimant),
+              comedDecisionDate: caseFile.comedDecisionDate,
+              depositDate: caseFile.depositDate,
+            }}
+            config={defenseBriefConfig}
           />
         )}
 
