@@ -9,7 +9,7 @@ import { caseFileKeyFromParams } from "@/app/lib/case-file-key";
 import { CaseFileBreadcrumb } from "@/app/ui/breadcrumb/case-file-breadcrumb";
 import { CaseFileDetailsCard } from "@/app/ui/card/case-file-details-card";
 import { CaseFileTabs } from "@/app/ui/tabs/case-file-tabs";
-import { parseCaseFileTab } from "@/app/lib/case-file-tabs";
+import { isDefenseTabEnabled, parseCaseFileTab } from "@/app/lib/case-file-tabs";
 import clsx from "clsx";
 type Props = {
   params: Promise<{ jurisdictionCode: string; caseFileNumber: string }>;
@@ -32,8 +32,6 @@ export default async function Page({ params, searchParams }: Props) {
   const resolvedSearchParams = await searchParams;
   const session = await auth.api.getSession({ headers: await headers() });
   const isAdmin = session?.user?.isValidated === true && session.user.isAdmin === true;
-  const tab = parseCaseFileTab(resolvedSearchParams.tab, resolvedSearchParams, isAdmin);
-
   const [caseFile, availableTags] = await Promise.all([
     fetchCaseFileDetail(jurisdictionCode, caseFileNumber),
     fetchTagOptions(),
@@ -42,6 +40,14 @@ export default async function Page({ params, searchParams }: Props) {
   if (!caseFile) {
     notFound();
   }
+
+  const defenseEnabled = isDefenseTabEnabled(caseFile.lastStatus.label);
+  const tab = parseCaseFileTab(
+    resolvedSearchParams.tab,
+    resolvedSearchParams,
+    isAdmin,
+    defenseEnabled,
+  );
 
   // The pièces tab is a full-viewport workspace: the details card + tabs fill the
   // screen and the panel scrolls internally. Other tabs keep the natural page flow.
@@ -71,6 +77,7 @@ export default async function Page({ params, searchParams }: Props) {
           searchParams={resolvedSearchParams}
           availableTags={availableTags}
           isAdmin={isAdmin}
+          defenseEnabled={defenseEnabled}
         />
       </div>
     </>
