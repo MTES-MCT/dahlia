@@ -16,7 +16,6 @@ Index des guides du dépôt. Les **règles impératives** pour les agents IA res
 | [webapp/auth-proconnect.md](webapp/auth-proconnect.md)   | Better Auth, ProConnect, bootstrap admin |
 | [webapp/case-file-scope.md](webapp/case-file-scope.md)   | Périmètre de droit par juridiction       |
 | [webapp/tags.md](webapp/tags.md)                         | Étiquettes dossiers (`/admin/tags`)      |
-| [webapp/defense-briefs.md](webapp/defense-briefs.md)     | Mémoires en défense (.docx)              |
 | [webapp/audit-logging.md](webapp/audit-logging.md)       | Journalisation d'audit (stdout JSON)     |
 | [webapp/security-headers.md](webapp/security-headers.md) | CSP à nonce, `proxy.ts`                  |
 

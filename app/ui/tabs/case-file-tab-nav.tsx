@@ -10,7 +10,6 @@ type Props = {
   selectedTabId: CaseFileTabId;
   eventCount: number;
   pieceCount: number;
-  showDefenseTab?: boolean;
   showDebugTab?: boolean;
   children: React.ReactNode;
 };
@@ -19,7 +18,6 @@ export function CaseFileTabNav({
   selectedTabId,
   eventCount,
   pieceCount,
-  showDefenseTab = false,
   showDebugTab = false,
   children,
 }: Props) {
@@ -44,15 +42,6 @@ export function CaseFileTabNav({
           iconId: "fr-icon-time-line",
         },
         { tabId: "pieces", label: `Pièces (${pieceCount})`, iconId: "fr-icon-file-text-line" },
-        ...(showDefenseTab
-          ? [
-              {
-                tabId: "defense" as const,
-                label: "Défense",
-                iconId: "fr-icon-quill-pen-line" as const,
-              },
-            ]
-          : []),
         ...(showDebugTab ? [{ tabId: "debug" as const, label: "Debug" }] : []),
       ]}
       className={fr.cx("fr-mb-1w")}
