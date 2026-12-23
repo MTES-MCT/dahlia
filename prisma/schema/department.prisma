@@ -4,6 +4,8 @@ model Department {
   name          String
   jurisdictions JurisdictionDepartment[]
 
+  defenseBriefSettings DefenseBriefSettings?
+
   @@map("departments")
 }
 

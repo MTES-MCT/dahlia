@@ -11,6 +11,7 @@ import { metadata as adminUsersMetadata } from "./(protected)/admin/users/page";
 import { metadata as adminJurisdictionMetadata } from "./(protected)/admin/jurisdiction/page";
 import { metadata as adminDivisionsMetadata } from "./(protected)/admin/divisions/page";
 import { metadata as adminTagsMetadata } from "./(protected)/admin/tags/page";
+import { metadata as adminDefenseBriefsMetadata } from "./(protected)/admin/defense-briefs/page";
 import { generateMetadata as caseFileMetadata } from "./(protected)/case_files/[jurisdictionCode]/[caseFileNumber]/page";
 import { fetchCaseFileDetail } from "@/app/lib/data/case-files";
 
@@ -127,6 +128,12 @@ describe("Titres des pages", () => {
     expect(resolveTitle(adminTagsMetadata.title)).toBe("Mots-clés - Administration - DAHLIA");
   });
 
+  it("intitule la page de configuration des mémoires", () => {
+    expect(resolveTitle(adminDefenseBriefsMetadata.title)).toBe(
+      "Configuration des mémoires - Administration - DAHLIA",
+    );
+  });
+
   it("intitule une fiche dossier avec le libellé du dossier", async () => {
     mockedFetchCaseFileDetail.mockResolvedValue(caseFile as never);
 
@@ -165,6 +172,7 @@ describe("Titres des pages", () => {
       adminJurisdictionMetadata.title,
       adminDivisionsMetadata.title,
       adminTagsMetadata.title,
+      adminDefenseBriefsMetadata.title,
     ].map(resolveTitle);
 
     expect(new Set(titles).size).toBe(titles.length);

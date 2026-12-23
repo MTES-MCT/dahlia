@@ -35,6 +35,7 @@ Référence : audit `audits/rgaa-2026-07-20.md`. Les règles dures de AGENTS.md 
 - `autocomplete` sur les champs de données personnelles de l'utilisateur.
 - Sélection multiple : `Select` DSFR avec `multiple` et `size` borné, plus un `hint` qui explique Ctrl/Cmd (cf. `user-form-fields.tsx`, `jurisdictions-actions.tsx`).
 - Groupe de champs liés : `<fieldset className="fr-fieldset">` avec une `<legend className="fr-fieldset__legend">`, chaque champ dans un `fr-fieldset__element`.
+  Exception : si un lien ou un bouton accompagne le titre du groupe, utiliser `<div role="group" aria-labelledby>` pointant vers le seul titre, pour que le lien n'entre pas dans le nom du groupe (cf. `defense-brief-settings-form.tsx`).
 
 **Tableaux (5.x)**
 
@@ -44,8 +45,11 @@ Référence : audit `audits/rgaa-2026-07-20.md`. Les règles dures de AGENTS.md 
 
 **Messages dynamiques (7.5)**
 
-- Résultat d'une Server Action (succès ou erreur) : il doit être annoncé, via `role="status"` (succès) ou `role="alert"` (erreur), ou `Alert` DSFR dans une zone live.
+- Résultat d'une Server Action (succès ou erreur) : il doit être annoncé, via `Alert` DSFR, ou à défaut `role="status"` (succès) ou `role="alert"` (erreur).
 - Une bannière statique ne prend pas `role="status"`.
+- Pas de disparition automatique (toast, minuterie). Un succès disparaît à la modification suivante ; une erreur reste affichée pendant la correction.
+- `Alert` en haut du contenu concerné (page, formulaire), jamais sous le bouton de soumission. Si elle peut être hors écran, y déplacer le focus (cf. `defense-brief-settings-form.tsx`).
+- `Alert` porte déjà `role="status"` ou `role="alert"` selon `severity` : ne pas l'entourer d'une zone `aria-live`.
 
 **Focus et clavier (7.1, 10.7, 12.x)**
 

@@ -13,7 +13,8 @@ export type AdminAuditAction =
   | "tag.update"
   | "tag.delete"
   | "division.update"
-  | "jurisdiction.update";
+  | "jurisdiction.update"
+  | "defenseBriefSettings.upsert";
 
 export type SecurityAuditAction =
   | "auth.login.failed"

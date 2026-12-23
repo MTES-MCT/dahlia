@@ -1,0 +1,37 @@
+enum PrefectCivility {
+  MONSIEUR
+  MADAME
+}
+
+enum IssuingDirection {
+  DDETS
+  DDETSPP
+  OTHER
+}
+
+// Defense brief ("mémoire en défense") header settings, one row per department.
+// Edited by admins in /admin/defense-briefs; absent until first saved.
+model DefenseBriefSettings {
+  departmentCode String     @id
+  department     Department @relation(fields: [departmentCode], references: [code], onDelete: Cascade)
+
+  prefectCivility    PrefectCivility
+  // Multi-line title, one line per line break (e.g. "Préfet\ndu Rhône").
+  prefectDesignation String
+
+  issuingDirection      IssuingDirection
+  // Free label, only used when issuingDirection is OTHER.
+  issuingDirectionOther String           @default("")
+  // One line per address line.
+  directionAddress      String           @default("")
+  directionEmail        String           @default("")
+  directionPhone        String           @default("")
+
+  updatedAt   DateTime @updatedAt
+  // Admin who last saved the settings.
+  updatedById String?
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([updatedById])
+  @@map("defense_brief_settings")
+}
