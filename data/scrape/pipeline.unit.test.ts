@@ -38,6 +38,7 @@ describe("runScrape", () => {
       courtAddress: "",
     });
     prisma.caseFile.updateMany.mockResolvedValue({ count: 0 });
+    prisma.caseFile.findMany.mockResolvedValue([]);
     vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -96,7 +97,9 @@ describe("runScrape", () => {
 
     await runScrape(baseArgs, { prisma, client, rateLimitMs: 0 });
 
+    // enrich none : B.5 skipped, phase D classification does not run.
     expect(prisma.caseFile.findMany).not.toHaveBeenCalled();
+    expect(prisma.caseFile.update).not.toHaveBeenCalled();
   });
 
   it("runs phase D on the scraped perimeter when --classify is passed", async () => {

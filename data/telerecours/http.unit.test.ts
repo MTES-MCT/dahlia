@@ -4,12 +4,39 @@ import {
   assertTelerecoursApiUrl,
   buildTelerecoursRequestUrl,
   describeError,
+  isTelerecoursHttp4xxError,
   encodeApiPathSegment,
   fetchWithRetry,
   parseContentDispositionFileName,
   telerecoursApiJurisdictionCode,
   telerecoursApiUrl,
 } from "./http";
+
+describe("isTelerecoursHttp4xxError", () => {
+  it("detects fetchWithRetry 4xx messages", () => {
+    expect(
+      isTelerecoursHttp4xxError(
+        new Error(
+          "GET https://administrations.telerecours.fr/api/case-file/X failed: 404 Not Found",
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it("ignores 5xx, auth and exhausted retries", () => {
+    expect(
+      isTelerecoursHttp4xxError(
+        new Error("GET https://administrations.telerecours.fr/api/case-file → 503"),
+      ),
+    ).toBe(false);
+    expect(
+      isTelerecoursHttp4xxError(
+        new Error("GET https://x failed after 4 attempts — TypeError: fetch failed"),
+      ),
+    ).toBe(false);
+    expect(isTelerecoursHttp4xxError(new Error("failed: 502 Bad Gateway"))).toBe(false);
+  });
+});
 
 describe("describeError", () => {
   it("flattens a nested cause chain", () => {

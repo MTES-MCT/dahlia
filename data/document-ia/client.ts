@@ -20,6 +20,10 @@ export const DOCUMENT_IA_SUPPORTED_MIME_TYPES = new Set([
 ]);
 export const DOCUMENT_IA_MAX_FILE_BYTES = 25 * 1024 * 1024;
 
+// DocumentIA regularly goes down for a few seconds (502 from its Scalingo
+// router), long enough to lose every pièce sent meanwhile: 30s of retries in total.
+const BAD_GATEWAY_RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 16_000];
+
 export interface DocumentIaConfig {
   baseUrl: string;
   apiKey: string;
@@ -99,6 +103,17 @@ export function createDocumentIaClient(
 ): DocumentIaClient {
   const headers = { "X-API-KEY": config.apiKey };
 
+  async function fetchRetryingBadGateway(url: string, init: RequestInit): Promise<Response> {
+    for (const delay of BAD_GATEWAY_RETRY_DELAYS_MS) {
+      const response = await fetchImpl(url, init);
+      if (response.status !== 502) return response;
+      await response.body?.cancel();
+      console.warn(`⚠ 502 on ${init.method ?? "GET"} ${url}, retry in ${delay}ms…`);
+      await sleep(delay);
+    }
+    return fetchImpl(url, init);
+  }
+
   async function startExecution(
     file: DocumentIaFile,
     options: { documentTypes: readonly string[]; metadata?: Record<string, string> },
@@ -118,7 +133,7 @@ export function createDocumentIaClient(
     if (options.metadata) form.append("metadata", JSON.stringify(options.metadata));
 
     const url = `${config.baseUrl}/api/v2/workflows/${encodeURIComponent(config.workflowId)}/execute`;
-    const response = await fetchImpl(url, { method: "POST", headers, body: form });
+    const response = await fetchRetryingBadGateway(url, { method: "POST", headers, body: form });
     const body = await readJson(response);
     if (!response.ok) {
       throw new Error(`POST ${url} → ${response.status} ${describeBody(body)}`);
@@ -134,7 +149,7 @@ export function createDocumentIaClient(
     const url = `${config.baseUrl}/api/v1/executions/${encodeURIComponent(executionId)}`;
     const deadline = Date.now() + config.timeoutMs;
     for (;;) {
-      const response = await fetchImpl(url, { headers });
+      const response = await fetchRetryingBadGateway(url, { headers });
       const body = (await readJson(response)) as {
         status?: string;
         data?: { result?: DocumentIaResult; error_message?: string; error_type?: string };

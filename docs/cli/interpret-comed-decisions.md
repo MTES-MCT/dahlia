@@ -50,12 +50,19 @@ Le traitement se fait **dossier par dossier** (ici comme en Phase E du
 scraper) : toutes les pièces candidates du dossier sont interprétées, puis ses
 décisions confirmées (y compris celles des lancements précédents) sont
 aussitôt reportées sur le modèle (`data/comed/apply-comed-decisions.ts`) avant
-de passer au dossier suivant. Un lancement interrompu conserve donc les
+de passer au dossier suivant. Au sein d'un dossier, les pièces sont
+téléchargées une à une (pause `rateLimitMs` entre deux téléchargements), mais
+leurs exécutions DocumentIA tournent **en parallèle** : l'API v2 n'accepte
+qu'un fichier par exécution, le batch se fait donc côté Dahlia. Les résultats
+sont enregistrés une fois toutes les exécutions du dossier terminées. Un lancement interrompu conserve donc les
 dossiers déjà traités. Les dossiers dont toutes les pièces sont déjà
 interprétées sont aussi mis à jour, sans appel à DocumentIA :
 
 - `attached_files.dahliaType` passe à `DECISION_COMED` pour chaque pièce
-  confirmée, et revient à `null` si une réinterprétation la classe autrement ;
+  confirmée, et à `AUTRE` pour chaque pièce que DocumentIA classe autrement
+  (y compris une ancienne `DECISION_COMED` réinterprétée ; une `REQUETE` est
+  conservée). `--apply-only` recalcule ces types à partir des interprétations
+  déjà stockées, sans appeler DocumentIA ;
 - le dossier reçoit le `numero_recours` (`comDaloNumber`), la `date_decision`
   (`comedDecisionDate`) et le `sens_decision` (`comedDecisionSens` : code
   DocumentIA traduit, un code inconnu est ignoré) de sa décision **la plus récente** (date de décision
@@ -93,3 +100,7 @@ Variables d'environnement : `DOCUMENT_IA_URL`, `DOCUMENT_IA_API_KEY` (et,
 optionnelles, `DOCUMENT_IA_WORKFLOW_ID`, `DOCUMENT_IA_POLL_INTERVAL_MS`,
 `DOCUMENT_IA_TIMEOUT_MS`), cf. `.env.example`. Les identifiants Télérecours de
 chaque juridiction (`<JURIDICTION>_TELERECOURS_*`) sont aussi nécessaires.
+
+Si DocumentIA répond 502, l'appel (envoi ou suivi) est retenté jusqu'à 4 fois sur
+30 s (2, 4, 8 puis 16 s). Au-delà, la pièce passe en `FAILED` et sera réessayée au
+prochain lancement.

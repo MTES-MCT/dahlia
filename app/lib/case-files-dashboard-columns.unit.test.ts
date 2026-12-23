@@ -23,10 +23,7 @@ function buildCaseFile(overrides: Partial<CaseFileDashboardRow> = {}): CaseFileD
     productionDeadlineDate: null,
     productionDeadlineType: null,
     caseFileActors: [],
-    caseFileTags: [
-      { tag: { id: 1, label: "Urgent" } },
-      { tag: { id: 2, label: "À relancer" } },
-    ],
+    caseFileTags: [{ tag: { id: 1, label: "Urgent" } }, { tag: { id: 2, label: "À relancer" } }],
     lastProducer: null,
     lastStatus: { id: 1, label: "En cours d'instruction" },
     lastHearing: null,
@@ -116,8 +113,9 @@ describe("getMemoryDeadlineSource", () => {
 });
 
 describe("CASE_FILES_EXPORT_COLUMNS", () => {
-  it("reprend les colonnes du tableau puis ajoute les champs d'identité, de classification et d'acteurs", () => {
+  it("commence par le numéro seul, reprend les colonnes du tableau puis ajoute les champs d'identité, de classification et d'acteurs", () => {
     expect(CASE_FILES_EXPORT_COLUMNS.map((column) => column.key)).toEqual([
+      "caseFileNumberOnly",
       ...CASE_FILES_DASHBOARD_COLUMNS.map((column) => column.key),
       "memoryDeadlineSource",
       "lastStatus",
@@ -133,6 +131,16 @@ describe("CASE_FILES_EXPORT_COLUMNS", () => {
 
   it("exporte le nom d'affichage du dossier sans y coller les tags", () => {
     expect(exportValueFor("caseFileNumber", buildCaseFile())).toBe("TA069/12345");
+  });
+
+  it("exporte le numéro de dossier seul, sans le nom des parties", () => {
+    const caseFile = buildCaseFile({
+      caseFileActors: caseFileActorsFixture({
+        claimant: { firstName: "Jean", lastName: "Dupont" },
+      }),
+    });
+    expect(exportValueFor("caseFileNumber", caseFile)).toContain("Dupont Jean");
+    expect(exportValueFor("caseFileNumberOnly", caseFile)).toBe("TA069/12345");
   });
 
   it("exporte le statut, le titre Télérecours et les tags dans des colonnes dédiées", () => {

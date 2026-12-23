@@ -3,6 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { caseFileHref, type CaseFileKey } from "@/app/lib/case-file-key";
 import { prisma } from "@/app/lib/prisma";
+import { requireAdmin } from "@/app/lib/admin-actions";
+import { clientErrorMessage } from "@/app/lib/client-error";
+import { withDevelopmentDetail } from "@/app/lib/development-detail";
+import { getTelerecoursClientForCaseFile } from "@/app/lib/telerecours";
+import { consumeTelerecoursPieceDownloadRateLimit } from "@/app/lib/telerecours-sync-rate-limit";
 import { fetchAttachedFile } from "@/app/lib/data/attached-files";
 import { describePrismaError } from "@/app/lib/form-actions";
 import { PIECE_COMMENT_MAX_LENGTH } from "@/app/lib/piece-comment";
@@ -11,6 +16,12 @@ import {
   applyDahliaNameUpdate,
   type DahliaNamePiece,
 } from "@/data/persistence/attached-file-dahlia-name";
+import {
+  createDocumentIaClient,
+  documentIaConfigFromEnv,
+  isDocumentIaEnvConfigured,
+} from "@/data/document-ia/client";
+import { reinterpretPiece } from "@/data/comed/interpret-comed-decisions";
 
 export type UpdatePieceResult = { ok: true } | { ok: false; error: string };
 
@@ -104,4 +115,72 @@ export async function setPieceFavoriteAction(
       data: { isFavorite, updatedAt: new Date() },
     }),
   );
+}
+
+export type ReinterpretPieceActionResult =
+  | { ok: true; documentType: string | null }
+  | { ok: false; error: string; retryAfterSeconds?: number };
+
+const REINTERPRET_FAILED_MESSAGE = "Échec de l'interprétation DocumentIA.";
+
+// Admin only: re-run DocumentIA on one pièce (download from Télérecours,
+// interpretation, storage), then copy the case file's confirmed COMED decisions
+// onto it. Shares the per-user Télérecours download budget.
+export async function reinterpretPieceAction(
+  key: CaseFileKey,
+  encodedFileId: string,
+): Promise<ReinterpretPieceActionResult> {
+  const admin = await requireAdmin();
+  if (!admin.ok) return admin;
+
+  const trimmed = typeof encodedFileId === "string" ? encodedFileId.trim() : "";
+  if (!trimmed) {
+    return { ok: false, error: "Identifiant de pièce manquant." };
+  }
+
+  // Scoped read: null when the pièce is unknown, belongs to another case file
+  // or to a case file outside the caller's permission scope.
+  const piece = await fetchAttachedFile(key, trimmed);
+  if (!piece) {
+    return { ok: false, error: "Pièce introuvable." };
+  }
+
+  if (!isDocumentIaEnvConfigured()) {
+    return { ok: false, error: "DocumentIA n'est pas configuré sur cet environnement." };
+  }
+
+  const rateLimit = await consumeTelerecoursPieceDownloadRateLimit(key);
+  if (!rateLimit.allowed) {
+    return rateLimit.limited
+      ? { ok: false, error: rateLimit.error, retryAfterSeconds: rateLimit.retryAfterSeconds }
+      : { ok: false, error: rateLimit.error };
+  }
+
+  try {
+    const { client, jurisdiction } = await getTelerecoursClientForCaseFile(key);
+    const result = await reinterpretPiece(prisma, piece, {
+      documentIa: createDocumentIaClient(documentIaConfigFromEnv()),
+      telerecours: client,
+      shortName: jurisdiction,
+    });
+
+    revalidatePath(caseFileHref(key));
+
+    if (result.status === "SKIPPED") {
+      // Format / size reason, written by Dahlia itself: safe to display.
+      return { ok: false, error: result.errorMessage ?? REINTERPRET_FAILED_MESSAGE };
+    }
+    if (result.status === "FAILED") {
+      // The upstream diagnostic may carry URLs or response bodies: logged, and
+      // only shown in development.
+      console.error((result.errorMessage ?? "").replace(/\n|\r/g, ""));
+      return {
+        ok: false,
+        error: withDevelopmentDetail(REINTERPRET_FAILED_MESSAGE, result.errorMessage ?? ""),
+      };
+    }
+    return { ok: true, documentType: result.documentType };
+  } catch (error) {
+    return { ok: false, error: clientErrorMessage(error, REINTERPRET_FAILED_MESSAGE) };
+  }
 }

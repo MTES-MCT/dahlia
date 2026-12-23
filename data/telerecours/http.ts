@@ -103,6 +103,12 @@ const INITIAL_RETRY_DELAY_MS = 1000;
  * undici, whose real reason — ECONNRESET, ENOTFOUND, UND_ERR_SOCKET… — is in
  * `cause`, sometimes nested several levels deep).
  */
+/** True when fetchWithRetry rejected with a non-retryable 4xx (not 401/403). */
+export function isTelerecoursHttp4xxError(error: unknown): boolean {
+  if (error instanceof AuthenticationError) return false;
+  return /\bfailed:\s*4\d\d\b/.test(describeError(error));
+}
+
 export function describeError(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
   const parts: string[] = [`${error.name}: ${error.message}`];

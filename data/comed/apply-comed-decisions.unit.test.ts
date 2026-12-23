@@ -249,6 +249,12 @@ describe("applyComedDecisions", () => {
         data: expect.objectContaining({ dahliaType: "DECISION_COMED" }),
       }),
     );
+    expect(prisma.attachedFile.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        OR: [{ dahliaType: null }, { dahliaType: "DECISION_COMED" }],
+      }),
+      data: expect.objectContaining({ dahliaType: "AUTRE" }),
+    });
     expect(prisma.caseFile.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: { comDaloNumber: "NEW", comedDecisionDate: utc("2025-05-01") },
@@ -284,7 +290,7 @@ describe("applyComedDecisions", () => {
   it("writes nothing in dry-run", async () => {
     const stats = await applyComedDecisions(prisma, { filter: {}, dryRun: true });
 
-    expect(stats).toMatchObject({ caseFilesUpdated: 1, piecesTyped: 2, piecesUntyped: 2 });
+    expect(stats).toMatchObject({ caseFilesUpdated: 1, piecesTyped: 2, piecesTypedAutre: 2 });
     expect(prisma.attachedFile.updateMany).not.toHaveBeenCalled();
     expect(prisma.caseFile.update).not.toHaveBeenCalled();
     expect(prisma.fieldChange.createMany).not.toHaveBeenCalled();
