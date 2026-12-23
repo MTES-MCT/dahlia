@@ -1,0 +1,22 @@
+// French department (INSEE code, e.g. "01", "2A", "971"), seeded by migration.
+model Department {
+  code          String                   @id
+  name          String
+  jurisdictions JurisdictionDepartment[]
+
+  @@map("departments")
+}
+
+// Departments covered by a jurisdiction (explicit M2M, like CaseFileTag): several
+// jurisdictions may cover the same department (e.g. TA069 and TA069bis).
+model JurisdictionDepartment {
+  jurisdictionId Int
+  jurisdiction   Jurisdiction @relation(fields: [jurisdictionId], references: [id], onDelete: Cascade)
+
+  departmentCode String
+  department     Department @relation(fields: [departmentCode], references: [code], onDelete: Cascade)
+
+  @@id([jurisdictionId, departmentCode])
+  @@index([departmentCode])
+  @@map("jurisdiction_departments")
+}
